@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gate2, findingFeedback, type Evidence } from '../src/gate2.ts';
+import { gate2, findingFeedback, type Evidence } from '../src/pr-decision.ts';
 import { findingKey as keyOf } from '../src/reviewledger.ts';
 
 const good: Evidence = {

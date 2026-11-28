@@ -13,7 +13,7 @@
 | src/doctor.ts | 16 | Claude Code's own settings mechanism (we only detect and instruct; the plugin never sets the variable). |
 | src/dream.ts | 51 | claude -p (Opus, headless), pstack /reflect idea, /schedule or cron for timing, gh for the harness PR, git worktrees. |
 | src/gate.ts | 77 | claude -p (agent approver) with a rubric skill; brainstorming's reject loop. Glue: state machine, hashes, escalation. |
-| src/gate2.ts | 25 | parseFindings/classify from review.ts (AC-60 blocking rule). Glue: Gate 2 as a pure function of evidence, so approval is deterministic and testable. |
+| src/pr-decision.ts | 25 | parseFindings/classify from review.ts (AC-60 blocking rule). Glue: Gate 2 as a pure function of evidence, so approval is deterministic and testable. |
 | src/guard.ts | 78 | Claude Code PreToolUse hook protocol (exit 2 = deny). Deny patterns come from daylight.yaml (base branch) defaults. |
 | src/hook.ts | 6 | Claude Code hooks protocol (JSON on stdin). Never blocks: audit failures must not stop the session. |
 | src/ingest.ts | 68 | the repo's own config files as evidence (package.json, tsconfig, ESLint config), README conventions; wiki.ts for the starter wiki. |

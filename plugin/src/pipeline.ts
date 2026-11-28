@@ -10,7 +10,7 @@ import { deepMerge, resolveConfig } from './config.ts';
 import { normalize } from './workitem.ts';
 import { triage } from './triage.ts';
 import { extractJson } from './lib/json.ts';
-import { gate2, findingFeedback, type Evidence } from './gate2.ts';
+import { gate2, findingFeedback, type Evidence } from './pr-decision.ts';
 import { preflight } from './preflight.ts';
 import { prdCheck } from './design.ts';
 import { ingest } from './ingest.ts';

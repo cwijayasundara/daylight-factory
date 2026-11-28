@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { capture } from '../src/review.ts';
 import { findingKey, markAddressed, addressedKeys, readLedger } from '../src/reviewledger.ts';
-import { gate2 } from '../src/gate2.ts';
+import { gate2 } from '../src/pr-decision.ts';
 import { auditFile } from '../src/lib/events.ts';
 
 /** A fake `claude` that counts its invocations in calls.txt and prints a fixed review. */
