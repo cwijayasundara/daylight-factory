@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { composeError, conflictMessage, portConflicts } from './compose.ts';
 import { load } from './state.ts';
 import { append, auditFile, runId } from './lib/events.ts';
 
@@ -11,8 +12,10 @@ export async function deploy(cwd: string, cfg: any, head: string): Promise<{ ok:
   const f = auditFile(cwd), log = (stage: string, ok: boolean, extra: object = {}) => append(f, { kind: 'x_deploy', phase: 'deploy', stage, ok, head, ...extra });
   const g = load(cwd).gates.pr;
   if (!(g?.status === 'approved' && g.head === head)) return { ok: false, msg: 'refusing to deploy: no Gate 2 approval recorded for head ' + head };
+  const held = portConflicts(cwd, cfg.deploy.compose_file, docker());
+  if (held.length) { log('preflight', false, { conflicts: held }); return { ok: false, msg: conflictMessage(held) }; }
   const up = spawnSync(docker(), ['compose', '-f', cfg.deploy.compose_file, 'up', '-d', '--build'], { cwd, encoding: 'utf8' });
-  if (up.status !== 0) { log('up', false); return { ok: false, msg: 'docker compose up failed: ' + up.stderr }; }
+  if (up.status !== 0) { log('up', false); return { ok: false, msg: 'docker compose up failed:\n' + composeError(up.stdout ?? '', up.stderr ?? '') }; }
   if (cfg.deploy.health_command) {
     const end = Date.now() + cfg.deploy.health_timeout_s * 1000; let healthy = false;
     while (Date.now() < end && !(healthy = spawnSync('bash', ['-c', cfg.deploy.health_command], { cwd }).status === 0)) await sleep(250);

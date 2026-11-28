@@ -1,7 +1,7 @@
 // Reuses: the audit log only. Human touchpoints (AC-68) and run metrics inputs.
-import { readLines } from './lib/events.ts';
+import { readEvents } from './lib/events.ts';
 
-export const load = (file: string) => readLines(file).map((l) => JSON.parse(l));
+export const load = (file: string) => readEvents(file);
 export function reconstruct(file: string) {
   const evs = load(file);
   return evs.filter((e) => e.kind === 'repl_pre').map((p) => {

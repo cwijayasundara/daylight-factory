@@ -27,9 +27,10 @@ export const repeatsPrevious = (prev: string[] | undefined, now: string[]) => !!
 /** File paths named by evaluator citations ("src/main.ts:4", "Dockerfile:1-8 (CMD)"); labels such as "TDD-waiver" are not files. */
 export const citedFiles = (citations: string[]): string[] => [...new Set(citations.map((c) => /^([\w./-]+?)(?::\d|\s|$)/.exec(c.trim())?.[1] ?? '').filter((f) => (/[./]/.test(f) || /^(Dockerfile|Makefile)$/.test(f)) && !/^\d/.test(f)))];
 
-export type FailureClass = 'generator' | 'plan' | 'harness';
+export type FailureClass = 'generator' | 'plan' | 'harness' | 'environment';
 /** Who can act on this failure. Only the generator class is worth another attempt (deep-dive 2, root cause 5). */
 export function classifyFailure(o: { messages: string[]; citations?: string[]; editable: string[]; history?: string[][] }): { cls: FailureClass; reason: string } {
+  if (o.messages.some((m) => /^(delivery check failed: )?environment: /.test(m))) return { cls: 'environment', reason: 'the machine, not the code: ' + o.messages.find((m) => /environment: /.test(m))!.replace(/^.*?environment: /, '').slice(0, 200) };
   if (o.messages.some((m) => /^[\w-]+ timed out after \d+s|returned no usable verdict|changed nothing/.test(m))) return { cls: 'harness', reason: 'tooling failure, not the generator' };
   const files = citedFiles(o.citations ?? []);
   if (files.length && files.every((f) => !isEditable(f, o.editable))) return { cls: 'plan', reason: 'every cited file (' + files.join(', ') + ') is outside what this task may edit: the plan or the AC assignment is wrong' };

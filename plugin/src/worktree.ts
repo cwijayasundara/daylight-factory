@@ -2,12 +2,12 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, appendFileSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { auditFile, readLines } from './lib/events.ts';
+import { auditFile, readEvents } from './lib/events.ts';
 
 export const git = (cwd: string, args: string[]) => spawnSync('git', ['-c', 'user.name=Daylight', '-c', 'user.email=daylight@local', ...args], { cwd, encoding: 'utf8' });
 /** Where this task started in THIS run (its x_task_start base), or '' when this run never started it. */
 function startedAt(cwd: string, id: string): string {
-  try { return readLines(auditFile(cwd)).map((l) => JSON.parse(l)).filter((e) => e.kind === 'x_task_start' && e.task === id && e.base).pop()?.base ?? ''; } catch { return ''; }
+  try { return readEvents(auditFile(cwd)).filter((e) => e.kind === 'x_task_start' && e.task === id && e.base).pop()?.base ?? ''; } catch { return ''; }
 }
 export function addWorktree(cwd: string, id: string) {
   const ex = join(cwd, '.git/info/exclude');

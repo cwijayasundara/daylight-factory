@@ -16,7 +16,7 @@ export function matrix(spec: string, results: { name: string; pass: boolean }[],
     const m = modes.get(ac);
     if (m?.mode === 'run') return { ac, tests: ['delivery: build, health, smoke'], result: ev.delivery ? 'PASS' : 'NO EVIDENCE' } as Row;
     if (m?.mode === 'sensor') return { ac, tests: ['sensor: ' + (m.sensor ?? '?')], result: m.sensor && ev.sensors?.[m.sensor] ? 'PASS' : 'NO EVIDENCE' } as Row;
-    const re = new RegExp('(^|[^a-zA-Z0-9])' + ac.replace('-', '[-_]') + '([^a-zA-Z0-9]|$)', 'i'); // matches AC-1, ac_1 (Python/Rust fn names)
+    const re = new RegExp('(^|[^a-zA-Z0-9])' + ac.replace('-', '[-_]?') + '([^a-zA-Z0-9]|$)', 'i'); // matches AC-1, ac_1 (Python/Rust fn names)
     const hit = results.filter((r) => re.test(r.name));
     return { ac, tests: hit.map((h) => h.name), result: !hit.length ? 'NO TEST' : hit.every((h) => h.pass) ? 'PASS' : 'FAIL' };
   });

@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { composeError, conflictMessage, portConflicts } from './compose.ts';
 
 const docker = () => process.env.DAYLIGHT_DOCKER || 'docker';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -11,9 +12,11 @@ export async function verifyDelivery(cwd: string, cfg: any): Promise<{ ok: boole
   if (d.target !== 'local') return { ok: true, msg: 'no local deploy configured: nothing to run' };
   const compose = d.compose_file ?? 'docker-compose.yml', run = (a: string[]) => spawnSync(docker(), ['compose', '-f', compose, ...a], { cwd, encoding: 'utf8' });
   if (!existsSync(join(cwd, compose))) return { ok: false, msg: compose + ' does not exist: the delivery task must create it' };
+  const held = portConflicts(cwd, compose, docker());
+  if (held.length) return { ok: false, msg: conflictMessage(held) };
   try {
     const up = run(['up', '-d', '--build']);
-    if (up.status !== 0) return { ok: false, msg: 'docker compose up --build failed:\n' + (up.stderr + up.stdout).slice(-800) };
+    if (up.status !== 0) return { ok: false, msg: 'docker compose up --build failed:\n' + composeError(up.stdout ?? '', up.stderr ?? '') };
     if (d.health_command) {
       const end = Date.now() + (d.health_timeout_s ?? 60) * 1000; let healthy = false;
       while (Date.now() < end && !(healthy = spawnSync('bash', ['-c', d.health_command], { cwd }).status === 0)) await sleep(250);

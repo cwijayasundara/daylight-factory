@@ -4,7 +4,7 @@ import { claude, parseResult } from './loop.ts';
 import { normalize } from './verdict.ts';
 import { extractJson } from './lib/json.ts';
 import { git } from './worktree.ts';
-import { append, auditFile, readLines } from './lib/events.ts';
+import { append, auditFile, readEvents, readLines } from './lib/events.ts';
 import { loadPlan } from './plan.ts';
 import { editablePaths, isEditable } from './contract.ts';
 
@@ -27,7 +27,7 @@ export async function judge(cwd: string, cfg: any, o: { spec: string; task?: str
   return v;
 }
 const startOf = (cwd: string, task: string): string => {
-  try { return readLines(auditFile(cwd)).map((l) => JSON.parse(l)).filter((e) => e.kind === 'x_task_start' && e.task === task && e.base).pop()?.base ?? ''; } catch { return ''; }
+  try { return readEvents(auditFile(cwd)).filter((e) => e.kind === 'x_task_start' && e.task === task && e.base).pop()?.base ?? ''; } catch { return ''; }
 };
 export function scopeCheck(cwd: string, planFile: string, base: string): string[] {
   const errs: string[] = [];
