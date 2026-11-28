@@ -32,13 +32,13 @@ test('AC-62 the PR body carries matrix, sensor table, verdicts and both review o
   for (const s of ['## Traceability matrix', 'AC-1 one', '## Sensors', '| tests |', '## Evaluator verdicts', 'pass', '## /code-review', 'RAW code-review output', '## /security-review', 'RAW security-review output', 'Daylight-Run: r1']) assert.ok(body.includes(s), s);
   assert.match(readFileSync(r.out + '.args', 'utf8'), /--head daylight\/t1/);
 });
-test('AC-60 the PR body classifies review findings: blocking only with file, line and a reproducing command', () => {
+test('AC-60 the PR body classifies review findings: blocking with file and line plus a repro or an important severity; the rest advisory', () => {
   const r = prRepo(); evidence(r.d);
-  const review = 'Findings:\n```json\n' + JSON.stringify([{ file: 'src/a.ts', line: 3, repro: 'npm test -- a', summary: 'crash on empty input', severity: 'important' }, { file: 'src/b.ts', line: 9, summary: 'slow path', severity: 'important' }]) + '\n```\n';
+  const review = 'Findings:\n```json\n' + JSON.stringify([{ file: 'src/a.ts', line: 3, repro: 'npm test -- a', summary: 'crash on empty input', severity: 'important' }, { file: 'src/c.ts', line: 5, summary: 'retry never happens', severity: 'important' }, { file: 'src/b.ts', line: 9, summary: 'slow path', severity: 'nit' }]) + '\n```\n';
   put(r.d, '.daylight/reviews/code-review.txt', review);
   assert.equal(create(r).code, 0, create(r).err);
   const body = readFileSync(r.out, 'utf8');
-  assert.match(body, /## Review findings[\s\S]*Blocking \(1\)[\s\S]*src\/a\.ts:3[\s\S]*Advisory \(1\)[\s\S]*src\/b\.ts:9/);
+  assert.match(body, /## Review findings[\s\S]*Blocking \(2\)[\s\S]*src\/a\.ts:3[\s\S]*src\/c\.ts:5[\s\S]*Advisory \(1\)[\s\S]*src\/b\.ts:9/);
 });
 test('AC-62 the PR body carries run history: failed checks and fix rounds are disclosed automatically', () => {
   const r = prRepo(); evidence(r.d);

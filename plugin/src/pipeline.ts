@@ -10,7 +10,7 @@ import { deepMerge, resolveConfig } from './config.ts';
 import { normalize } from './workitem.ts';
 import { triage } from './triage.ts';
 import { extractJson } from './lib/json.ts';
-import { gate2, type Evidence } from './gate2.ts';
+import { gate2, findingFeedback, type Evidence } from './gate2.ts';
 import { preflight } from './preflight.ts';
 import { prdCheck } from './design.ts';
 import { ingest } from './ingest.ts';
@@ -179,7 +179,7 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
     append(f, { kind: 'x_gate2_eval', phase: 'gate2', decision: g2.decision, reasons: g2.reasons, blocking: g2.blocking.length, advisory: g2.advisory.length, tier });
     if (g2.decision === 'reject') {
       if (!g2.blocking.length) return stop('gate2', 'Gate 2 evidence incomplete: ' + g2.reasons.join('; '));
-      d = { decision: 'reject', feedback: g2.blocking.map((x: any) => '- ' + x.file + ':' + x.line + ' ' + (x.summary ?? '') + ' (repro: ' + x.repro + ')').join('\n') };
+      d = { decision: 'reject', feedback: g2.blocking.map(findingFeedback).join('\n') };
       decide(cwd, 'pr', { decision: 'reject', source: 'agent', feedback: d.feedback, dir, cap: cfg.retries.design, model: 'deterministic', head });
     } else if (tier !== 'high') {
       decide(cwd, 'pr', { decision: 'approve', source: 'agent', feedback: '', scores: {}, dir, cap: cfg.retries.design, model: 'deterministic', head });

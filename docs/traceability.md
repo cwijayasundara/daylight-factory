@@ -59,7 +59,7 @@
 | AC-57 | AC-57 traceability matrix: AC -> tests -> result; unmapped or failing ACs fail the check; AC-57 the matrix also reads spec-style runner output (npm test default reporter) | PASS |
 | AC-58 | AC-58 the evaluator cannot mark an unmapped AC as covered | PASS |
 | AC-59 | AC-59 /code-review and /security-review raw outputs are stored as artefacts | PASS |
-| AC-60 | gate2: advisory findings (no file+line+repro) never block (AC-60); AC-60 the PR body classifies review findings: blocking only with file, line and a reproducing command; AC-60 only reproducibly-cited findings block; others are advisory | PASS |
+| AC-60 | gate2: advisory findings (no file+line+repro) never block (AC-60); AC-60 the PR body classifies review findings: blocking with file and line plus a repro or an important severity; the rest advisory; gate2: an important finding with file and line blocks even without a repro, so a fix round runs; gate2: a security finding rated HIGH or critical blocks without a repro; gate2: nits, pre-existing findings and an important finding with no location stay advisory | PASS |
 | AC-61 | AC-61 sensor config is read from the base branch, not the feature branch | PASS |
 | AC-62 | AC-62 the PR body carries matrix, sensor table, verdicts and both review outputs; AC-62 the PR body carries run history: failed checks and fix rounds are disclosed automatically | PASS |
 | AC-63 | AC-63 PR creation fails clearly when a section is missing | PASS |

@@ -14,6 +14,8 @@ export interface Evidence {
 }
 export interface Gate2Result { decision: 'approve' | 'reject'; reasons: string[]; blocking: any[]; advisory: any[] }
 const REVIEWS = ['code-review', 'security-review'];
+/** One line per finding for the fix task: the repro when there is one, else the reviewer's failure scenario. */
+export const findingFeedback = (f: any): string => '- ' + f.file + ':' + f.line + ' ' + (f.summary ?? '') + (f.repro ? ' (repro: ' + f.repro + ')' : f.failure_scenario ? ' (scenario: ' + f.failure_scenario + ')' : '');
 
 export function gate2(e: Evidence): Gate2Result {
   const reasons: string[] = [];

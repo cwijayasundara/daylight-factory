@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gate2, type Evidence } from '../src/gate2.ts';
+import { gate2, findingFeedback, type Evidence } from '../src/gate2.ts';
+import { findingKey as keyOf } from '../src/reviewledger.ts';
 
 const good: Evidence = {
   matrix: [{ ac: 'AC-1', result: 'PASS' }, { ac: 'AC-2', result: 'PASS' }],
@@ -38,4 +39,31 @@ test('gate2: a missing review rejects', () => {
 });
 test('gate2: reasons list every failure, not just the first', () => {
   const r = gate2({ ...good, sensorsOk: false, judge: 'fail' }); assert.equal(r.reasons.length, 2);
+});
+
+const important = '[{"file":"scripts/smoke.py","line":22,"summary":"smoke overwrites the real report","failure_scenario":"a deploy after the 07:00 run replaces the page with fixtures","severity":"important"}]';
+test('gate2: an important finding with file and line blocks even without a repro, so a fix round runs', () => {
+  const r = gate2({ ...good, reviews: { ...good.reviews, 'code-review': important } });
+  assert.equal(r.decision, 'reject'); assert.equal(r.blocking.length, 1); assert.match(r.reasons.join(' '), /scripts\/smoke\.py:22/);
+});
+test('gate2: a security finding rated HIGH or critical blocks without a repro', () => {
+  for (const sev of ['HIGH', 'critical']) {
+    const r = gate2({ ...good, reviews: { ...good.reviews, 'security-review': '[{"file":"src/s.py","line":9,"summary":"x","severity":"' + sev + '"}]' } });
+    assert.equal(r.decision, 'reject', sev);
+  }
+});
+test('gate2: nits, pre-existing findings and an important finding with no location stay advisory', () => {
+  const t = '[{"file":"a.py","line":1,"summary":"n","severity":"nit"},{"file":"b.py","line":2,"summary":"p","severity":"pre_existing"},{"summary":"vague","severity":"important"}]';
+  const r = gate2({ ...good, reviews: { ...good.reviews, 'code-review': t } });
+  assert.equal(r.decision, 'approve'); assert.equal(r.advisory.length, 3);
+});
+test('gate2: an important finding a passed fix task addressed no longer blocks', () => {
+  const first = gate2({ ...good, reviews: { ...good.reviews, 'code-review': important } });
+  const again = gate2({ ...good, reviews: { ...good.reviews, 'code-review': important }, addressed: first.blocking.map((f) => keyOf(f)) });
+  assert.equal(again.decision, 'approve');
+});
+test('findingFeedback: the fix task gets the repro, or else the failure scenario, never "repro: undefined"', () => {
+  assert.equal(findingFeedback({ file: 'a.py', line: 3, summary: 'crash', repro: 'call a(None)' }), '- a.py:3 crash (repro: call a(None))');
+  const s = findingFeedback(JSON.parse(important)[0]);
+  assert.match(s, /scripts\/smoke\.py:22 smoke overwrites the real report \(scenario: a deploy after/); assert.doesNotMatch(s, /undefined/);
 });

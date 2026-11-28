@@ -1,4 +1,4 @@
-// Reuses: /code-review and /security-review (run headless via claude -p) and the artefacts they print. Glue: capture + blocking rule (AC-60).
+// Reuses: /code-review and /security-review (run headless via claude -p) and the artefacts they print. Glue: capture + blocking rule (AC-60, extended 2026-11-28: important/high/critical findings block too).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -32,7 +32,10 @@ export function parseFindings(text: string): any[] {
   for (const m of text.matchAll(/\[\s*\{[\s\S]*?\}\s*\]/g)) { try { const a = JSON.parse(m[0]); if (Array.isArray(a)) out.push(...a.filter((x) => x && typeof x === 'object')); } catch { /* not JSON */ } }
   return out;
 }
+/** Severities that block Gate 2 without a repro: the finding goes to a capped fix round, and after the cap the run stops for a human. */
+export const BLOCKING_SEVERITY = /^(important|high|critical)$/i;
+/** Blocking: a located finding (file and line) with a reproducing command, or rated important/high/critical. Everything else is advisory. */
 export function classify(findings: any[]) {
-  const blocking = findings.filter((f) => f.file && f.line && f.repro);
+  const blocking = findings.filter((f) => f.file && f.line && (f.repro || BLOCKING_SEVERITY.test(String(f.severity ?? ''))));
   return { blocking, advisory: findings.filter((f) => !blocking.includes(f)) };
 }
