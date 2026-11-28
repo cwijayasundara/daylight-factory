@@ -1,5 +1,6 @@
 // Reuses: parseFindings/classify from review.ts (AC-60 blocking rule). Glue: Gate 2 as a pure function of evidence, so approval is deterministic and testable.
 import { parseFindings, classify } from './review.ts';
+import { findingKey } from './reviewledger.ts';
 
 export interface Evidence {
   matrix: { ac: string; result: string }[];
@@ -8,6 +9,8 @@ export interface Evidence {
   judge: 'pass' | 'fail' | 'inconclusive' | 'missing';
   /** raw reviewer output by kind; a missing key means the review did not run */
   reviews: Record<string, string | undefined>;
+  /** findingKey()s of blocking findings a passed fix task already addressed (reviews are not re-run to confirm) */
+  addressed?: string[];
 }
 export interface Gate2Result { decision: 'approve' | 'reject'; reasons: string[]; blocking: any[]; advisory: any[] }
 const REVIEWS = ['code-review', 'security-review'];
@@ -22,7 +25,8 @@ export function gate2(e: Evidence): Gate2Result {
   if (e.judge !== 'pass') reasons.push('run judge verdict is ' + e.judge);
   const findings: any[] = [];
   for (const k of REVIEWS) { const t = e.reviews[k]; if (t === undefined) reasons.push(k + ' is missing'); else findings.push(...parseFindings(t)); }
-  const { blocking, advisory } = classify(findings);
+  const done = new Set(e.addressed ?? []), all = classify(findings);
+  const blocking = all.blocking.filter((f) => !done.has(findingKey(f))), advisory = all.advisory;
   if (blocking.length) reasons.push(blocking.length + ' blocking finding(s): ' + blocking.map((f) => f.file + ':' + f.line).join(', '));
   return { decision: reasons.length ? 'reject' : 'approve', reasons, blocking, advisory };
 }

@@ -2,7 +2,7 @@
 import { globRe } from './tiers.ts';
 import { acModes, type Task } from './plan.ts';
 
-const META: [RegExp, string][] = [[/\bcoverage\b/i, 'coverage'], [/\bcomplexity\b/i, 'complexity'], [/\bduplicat/i, 'duplication'], [/\b(dependency layer|layering|import boundar)/i, 'layers'], [/\b(vulnerab|advisor)/i, 'advisories']];
+const META: [RegExp, string][] = [[/\bcoverage\b/i, 'coverage'], [/\bcomplexity\b/i, 'complexity'], [/(?<!\bde-?)\bduplication\b|\bduplicat(?:ed|e)\s+(?:code|logic)\b/i, 'duplication'], [/\b(dependency layer|layering|import boundar)/i, 'layers'], [/\b(vulnerab|advisor)/i, 'advisories']];
 const overlaps = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 
 export function lintPlan(tasks: Task[], o: { protectedGlobs: string[]; spec: string; requiredSensors: string[] }): string[] {

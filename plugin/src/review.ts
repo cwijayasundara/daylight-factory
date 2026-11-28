@@ -3,8 +3,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { append, auditFile } from './lib/events.ts';
+import { reviewed, recordReview } from './reviewledger.ts';
 
-export function capture(cwd: string, kind: 'code-review' | 'security-review', level = 'medium', target = '') {
+/** Runs a review at most once per intent (the PR branch by default): a repeat returns the stored artefact unless force is set. */
+export function capture(cwd: string, kind: 'code-review' | 'security-review', level = 'medium', target = '', o: { intent?: string; force?: boolean } = {}) {
+  const intent = o.intent || target || 'default';
+  const prior = o.force ? undefined : reviewed(cwd, intent, kind);
+  if (o.force && reviewed(cwd, intent, kind)) append(auditFile(cwd), { kind: 'x_review_forced', phase: 'review', review: kind, intent });
+  if (prior) { append(auditFile(cwd), { kind: 'x_review_skipped', phase: 'review', review: kind, intent, file: prior.file, reason: 'already reviewed this intent; fixes are verified, not re-reviewed' }); return { file: prior.file, status: 0, skipped: true as const }; }
   const hasOrigin = !!process.env.DAYLIGHT_CLAUDE || spawnSync('git', ['rev-parse', '--verify', '-q', 'origin/HEAD'], { cwd, encoding: 'utf8' }).status === 0;
   const cmd = kind === 'code-review' ? ('/code-review ' + level + ' ' + target).trim()
     : hasOrigin ? '/security-review'
@@ -15,9 +21,10 @@ export function capture(cwd: string, kind: 'code-review' | 'security-review', le
   mkdirSync(join(cwd, '.daylight/reviews'), { recursive: true });
   const file = join(cwd, '.daylight/reviews', kind + '.txt');
   writeFileSync(file, text);
+  if (r.status === 0 && text) recordReview(cwd, { kind, intent, file, level });
   append(auditFile(cwd), { kind: 'x_review', phase: 'review', review: kind, file, bytes: text.length, usage, cost_usd: cost });
   if (usage || cost != null) append(auditFile(cwd), { kind: 'x_usage', phase: 'review', model: kind, usage, cost_usd: cost });
-  return { file, status: r.status ?? 1 };
+  return { file, status: r.status ?? 1, skipped: false as const };
 }
 /** Reviewers print findings as JSON arrays (optionally fenced); pull them out of the raw text. */
 export function parseFindings(text: string): any[] {

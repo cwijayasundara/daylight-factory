@@ -14,6 +14,12 @@ test('lintPlan: independent tasks with overlapping paths are an error; dependent
   assert.match(lintPlan([T('a', { paths: ['src/'] }), T('b', { paths: ['src/b/'] })], opts)[0], /overlap/);
   assert.deepEqual(lintPlan([T('a', { paths: ['src/'] }), T('b', { paths: ['src/b/'], deps: ['a'] })], opts), []);
 });
+test('lintPlan: de-duplicating data is not a duplication-sensor AC, code duplication is', () => {
+  const ok = '- **AC-1** returns the symbols uppercased, de-duplicated, first-seen order kept; deduplication and duplicate tickers are dropped.\n';
+  assert.deepEqual(lintPlan([T('a')], { ...opts, spec: ok }), []);
+  const bad = '- **AC-1** the codebase has no code duplication.\n';
+  assert.match(lintPlan([T('a')], { ...opts, spec: bad })[0], /AC-1.*duplication.*sensor/);
+});
 test('lintPlan: a meta AC (coverage, complexity...) with no matching required sensor is an error', () => {
   const spec = '- **AC-1** returns 1.\n- **AC-2** test coverage stays above 80%.\n';
   assert.match(lintPlan([T('a', { acs: ['AC-1', 'AC-2'] })], { ...opts, spec })[0], /AC-2.*coverage.*sensor/);

@@ -1,5 +1,6 @@
 // Reuses: every Daylight module (this is only the sequencing, G16), claude -p for authoring/approvals, git, docker via deploy.ts.
 import { spawnSync, spawn } from 'node:child_process';
+import { addressedKeys, markAddressed } from './reviewledger.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -157,7 +158,7 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
     const rd = (p: string) => (existsSync(join(cwd, p)) ? readFileSync(join(cwd, p), 'utf8') : undefined);
     const tr = rd('.daylight/trace.json');
     const judge = [...loadEvents(f)].reverse().find((e) => e.kind === 'verdict' && e.role === 'judge')?.verdict;
-    return { matrix: tr ? JSON.parse(tr).rows : [], sensorsOk: true, scopeErrors: [], judge: judge === 'pass' || judge === 'fail' || judge === 'inconclusive' ? judge : 'missing', reviews: { 'code-review': rd('.daylight/reviews/code-review.txt'), 'security-review': rd('.daylight/reviews/security-review.txt') } };
+    return { matrix: tr ? JSON.parse(tr).rows : [], sensorsOk: true, scopeErrors: [], judge: judge === 'pass' || judge === 'fail' || judge === 'inconclusive' ? judge : 'missing', reviews: { 'code-review': rd('.daylight/reviews/code-review.txt'), 'security-review': rd('.daylight/reviews/security-review.txt') }, addressed: addressedKeys(cwd) };
   };
   const rounds = Math.min(2, cfg.retries.design);
   let tier: 'low' | 'medium' | 'high' = 'low', head = '', prDone = false;
@@ -192,6 +193,8 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
     if (st === 'approved') break;
     if (round === rounds) return stop('gate2', 'Gate 2 still rejecting after ' + rounds + ' fix rounds: ' + d.feedback);
     if (!(await fixTask(round + 1, 'Gate 2 reviewer rejected:\n' + d.feedback + '\n' + reviewText()))) return stop('fix', 'fix task not passed');
+    // ship-style: the two reviews ran once; a passed fix task (generator, evaluator, sensors) closes the findings it was fed, so Gate 2 does not need a second review
+    markAddressed(cwd, g2.blocking); append(f, { kind: 'x_findings_addressed', phase: 'fix', count: g2.blocking.length });
   }
   const sat = cmd(['gate', 'satisfied', 'pr', '--tier', tier, '--head', head]);
   if (sat.status !== 0) return stop('gate2', 'Gate 2 not satisfied (a human decision is needed): ' + sat.stdout);
