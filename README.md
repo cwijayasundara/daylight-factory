@@ -45,6 +45,15 @@ The recommended lights-on workflow separates **human alignment** from **autonomo
 
 `/daylight:goal` and `/daylight:run` drive **all phases themselves** — triage → design → Gate 1 → plan → TDD inner loop (generator + evaluator) → sensors → judge → PR → Gate 2 → deploy → smoke → wiki — keeping the lights on with a SHA-256 hash-chained audit log, deterministic sensors, and loud escalation (with escalation-seeded `--resume`) if anything truly blocks.
 
+### What every app Daylight builds ships with
+Besides the code, tests, Dockerfile and smoke script, every run delivers three files at the repository root:
+
+- **`README.md`**: Prerequisites, Setup (copy `.env_template` to `.env`), Configuration (every variable), Run, Test and Deploy.
+- **`ARCHITECTURE.md`**: the system as built: Overview, Components (every module under `src/`), Data flow, Configuration, Deployment and Decisions.
+- **`.env_template`**: every environment variable the app reads, one `NAME=` per line with **blank** values. Real values go in `.env`, which is never committed.
+
+The last task in the plan writes them. The `docs` sensor checks them by script on that task and again on the finished branch, before the PR. A failure gets a fix round, like any other sensor. To check a repo yourself, run `daylight sensors run --only docs`. To opt out, set `docs: { required: false }` in `daylight.yaml`. The sensor finds variables that the code reads directly (`os.environ`, `os.getenv`, `process.env`, `env::var`, compose `${VAR}`). Indirect reads, such as settings built from field names, are listed by the generator, which is told to include them.
+
 ## Command Reference
 | Command | Purpose |
 |---|---|

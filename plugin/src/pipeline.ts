@@ -19,6 +19,7 @@ import { load } from './state.ts';
 import { loadPlan, isFastPath, fastPlan } from './plan.ts';
 import { runInner, claude, parseResult } from './loop.ts';
 import { runFast } from './sensors.ts';
+import { markDocsTask, DOC_FILES } from './docs.ts';
 import { classify } from './tiers.ts';
 import { git } from './worktree.ts';
 import { append, auditFile, runId } from './lib/events.ts';
@@ -124,9 +125,11 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
   if (!existsSync(join(cwd, '.daylight/plan.json'))) return stop('plan', 'no plan produced');
   if (!planDone && !fast) { const fin = [cmd(['plan', 'check', '--spec', join(dir, 'spec.md'), '--plan', join(cwd, '.daylight/plan.json')]), cmd(['plan', 'lint', '--spec', join(dir, 'spec.md'), '--plan', join(cwd, '.daylight/plan.json')])].find((c) => c.status !== 0); if (fin) return stop('plan', 'the plan still fails its checks after 3 attempts:\n' + fin.stderr); }
   mark('plan'); { const s = stopIf('plan'); if (s) return s; }
-  const tasks = loadPlan(join(cwd, '.daylight/plan.json'));
+  const docs = cfg.docs?.required !== false; // every app ships README.md, ARCHITECTURE.md and .env_template; the last task writes them
+  const tasks = docs ? markDocsTask(join(cwd, '.daylight/plan.json')) : loadPlan(join(cwd, '.daylight/plan.json'));
+  const sense = async (wt: string, withDocs: boolean) => { const r = runFast(wt, cfg, undefined, { docs: withDocs }); return { ok: r.ok, messages: r.results.flatMap((x) => x.messages).join('\n') }; };
 
-  const status = rs.phases.inner ? Object.fromEntries(tasks.map((t) => [t.id, 'passed'])) : await ph('inner', () => runInner(cwd, tasks, cfg, { spec: join(dir, 'spec.md'), integrate: true, resume: o.resume, done: Object.keys(rs.tasks).filter((id) => rs.tasks[id] === 'passed'), onTask: (id: string, s: string) => { rs.tasks[id] = s; save(); }, sensors: async (wt) => { const r = runFast(wt, cfg); return { ok: r.ok, messages: r.results.flatMap((x) => x.messages).join('\n') }; } }));
+  const status = rs.phases.inner ? Object.fromEntries(tasks.map((t) => [t.id, 'passed'])) : await ph('inner', () => runInner(cwd, tasks, cfg, { spec: join(dir, 'spec.md'), integrate: true, resume: o.resume, done: Object.keys(rs.tasks).filter((id) => rs.tasks[id] === 'passed'), onTask: (id: string, s: string) => { rs.tasks[id] = s; save(); }, sensors: (wt, t) => sense(wt, docs && !!t.docs) }));
   if (Object.values(status).some((s) => s !== 'passed')) return stop('inner', 'tasks not passed: ' + JSON.stringify(status));
   mark('inner'); { const s = stopIf('inner'); if (s) return s; }
 
@@ -134,7 +137,7 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
   const planFile = join(cwd, '.daylight/plan.json');
   const checks = async (): Promise<Result | null> => {
     const noteFail = (r: Result | null) => { if (r) append(f, { kind: 'x_check', phase: r.stage, stage: r.stage, ok: false, msg: r.msg.slice(0, 400) }); return r; };
-    const gate = await ph('sensors', () => { const r = runFast(cwd, cfg); return { ok: r.ok, msg: r.results.flatMap((x) => x.messages).join('\n') }; });
+    const gate = await ph('sensors', () => { const r = runFast(cwd, cfg, undefined, { docs }); return { ok: r.ok, msg: r.results.flatMap((x) => x.messages).join('\n') }; });
     if (!gate.ok) return noteFail({ ok: false, stage: 'sensors', msg: gate.msg });
     const tr = await ph('trace', () => cmd(['trace', '--spec', join(dir, 'spec.md')])); if (tr.status !== 0) return noteFail({ ok: false, stage: 'trace', msg: tr.stdout });
     const sc = cmd(['scope', 'check', '--plan', planFile, '--base', o.base]); if (sc.status !== 0) return { ok: false, stage: 'scope', msg: sc.stderr };
@@ -150,8 +153,8 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
   const fixTask = async (round: number, feedback: string): Promise<boolean> => {
     // ADR-019: a fix task is a normal task (generator + evaluator + sensors) fed the cited findings; broad paths, kept out of plan.json with unique id per session.
     rs.fixCount = (rs.fixCount ?? 0) + 1; save();
-    const t = { id: 'fix' + rs.fixCount, title: 'Address review findings (round ' + round + ')', acs: [] as string[], paths: ['src/', 'tests/', 'scripts/', 'docs/', 'package.json', 'README.md', 'Dockerfile', 'docker-compose.yml', '.dockerignore'], deps: [] as string[], size: 'medium' as const, tdd: false, feedback };
-    const s = await ph('fix', () => runInner(cwd, [t], cfg, { spec: join(dir, 'spec.md'), integrate: true, sensors: async (wt) => { const r = runFast(wt, cfg); return { ok: r.ok, messages: r.results.flatMap((x) => x.messages).join('\n') }; } }));
+    const t = { id: 'fix' + rs.fixCount, title: 'Address review findings (round ' + round + ')', acs: [] as string[], paths: ['src/', 'tests/', 'scripts/', 'docs/', 'package.json', 'Dockerfile', 'docker-compose.yml', '.dockerignore', ...DOC_FILES], deps: [] as string[], size: 'medium' as const, tdd: false, feedback };
+    const s = await ph('fix', () => runInner(cwd, [t], cfg, { spec: join(dir, 'spec.md'), integrate: true, sensors: (wt) => sense(wt, docs) }));
     return s[t.id] === 'passed';
   };
   const gate2Evidence = (): Evidence => {

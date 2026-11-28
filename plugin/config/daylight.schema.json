@@ -11,6 +11,16 @@
     "design_dir": {
       "type": "string"
     },
+    "docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "description": "Every app ships README.md, ARCHITECTURE.md and a blank .env_template, checked by the docs sensor (default true)"
+        }
+      }
+    },
     "fast_path": {
       "type": "boolean"
     },

@@ -1,6 +1,9 @@
 {
   "design_dir": "docs/design",
   "fast_path": true,
+  "docs": {
+    "required": true
+  },
   "gates": {
     "design": {
       "approver": "human",

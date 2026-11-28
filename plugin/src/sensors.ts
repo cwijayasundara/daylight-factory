@@ -1,16 +1,15 @@
 // Reuses: the project's own test/tsc/eslint commands (run as configured), npm advisory data shape, gitleaks-style patterns (events.ts).
 // Custom: lightweight TS complexity/duplication/layer analysers so repos need no extra installs (ADR-009: TypeScript only).
 import { spawnSync, spawn } from 'node:child_process';
-import { readdirSync, readFileSync, statSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { append, auditFile, SECRETS } from './lib/events.ts';
 import { globRe } from './tiers.ts';
+import { srcFiles } from './lib/files.ts';
+import { docsCheck } from './docs.ts';
 
 export interface Res { name: string; ok: boolean; messages: string[] }
-const SKIP = ['node_modules', '.git', '.daylight', 'coverage', 'dist', 'tests', 'test', '.venv', '__pycache__', 'target'];
-const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (SKIP.includes(n) ? [] : statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
-const srcFiles = (cwd: string) => walk(cwd).filter((f) => /\.(tsx?|jsx?|py|rs)$/.test(f) && !f.endsWith('.d.ts') && !/\.(test|spec)\./.test(f));
 const lineOf = (s: string, i: number) => s.slice(0, i).split('\n').length;
 
 const START = /(?:function\s+([\w$]+)\s*\([^)]*\)[^{;]*\{)|(?:(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*(?::[^=>{]+)?=>\s*\{)|(?:^[ \t]*(?:(?:public|private|protected|static|async)\s+)*([\w$]+)\s*\([^)]*\)\s*(?::\s*[^{;]+)?\{)/gm;
@@ -39,13 +38,14 @@ export function runCmd(name: string, cmd: string, cwd: string): Res {
   const tail = (r.stdout + r.stderr).trim().split('\n').slice(-6).join(' | ');
   return { name, ok: false, messages: [name + ' failed (exit ' + r.status + '): ' + tail + ' -> fix the failing ' + name + ' output above'] };
 }
-export function runFast(cwd: string, cfg: any, only?: string[]): { ok: boolean; results: Res[] } {
+/** o.docs adds the run-ready docs check (docs.ts); it runs on the task that owns the docs and on the finished branch, not on earlier tasks. */
+export function runFast(cwd: string, cfg: any, only?: string[], o: { docs?: boolean } = {}): { ok: boolean; results: Res[] } {
   const s = cfg.sensors, files = srcFiles(cwd), results: Res[] = [];
   const want = (n: string) => !only || only.includes(n);
   const rel = (f: string) => relative(cwd, f);
   const texts = files.map((f) => ({ f: rel(f), t: readFileSync(f, 'utf8') }));
   for (const n of s.required) {
-    if (!want(n) || ['secrets', 'complexity', 'duplication', 'layers', 'advisories', 'coverage'].includes(n)) continue;
+    if (!want(n) || ['docs', 'secrets', 'complexity', 'duplication', 'layers', 'advisories', 'coverage'].includes(n)) continue;
     results.push(s.commands[n] ? runCmd(n, s.commands[n], cwd) : { name: n, ok: false, messages: ['required sensor "' + n + '" has no command in daylight.yaml -> set sensors.commands.' + n] });
   }
   if (s.required.includes('coverage') && want('coverage')) {
@@ -83,6 +83,7 @@ export function runFast(cwd: string, cfg: any, only?: string[]): { ok: boolean; 
     for (const { f, t } of texts) for (const re of SECRETS) { const x = new RegExp(re.source, re.flags.replace('g', '')).exec(t); if (x) m.push(f + ':' + lineOf(t, x.index) + ' secret pattern -> remove it and read it from the environment'); }
     results.push({ name: 'secrets', ok: !m.length, messages: m });
   }
+  if (o.docs || only?.includes('docs')) results.push(docsCheck(cwd));
   for (const r of results) append(auditFile(cwd), { kind: 'sensor', phase: 'sensors', name: r.name, ok: r.ok, messages: r.messages.slice(0, 5) });
   return { ok: results.every((r) => r.ok), results };
 }
