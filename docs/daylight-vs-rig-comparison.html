@@ -114,6 +114,7 @@
     <div class="pill-row">
       <span class="pill">Daylight: eigen_work_v2.0 (main)</span>
       <span class="pill">Rig: rig_v1</span>
+      <span class="pill">Refreshed 2026-11-28</span>
       <span class="pill">Runtime: Node.js + TypeScript (zero build)</span>
       <span class="pill">Reference: Anthropic AI-Native SDLC Playbook</span>
     </div>
@@ -137,12 +138,12 @@
       <p>A thin, headless-first Claude Code plugin and CLI orchestrator (<code>daylight run prd.md --agents</code>) that drives a work item from PRD/issue/alert all the way through design, planning, isolated worktree TDD, pre-merge Docker delivery, reviews, PR, merge, deploy, smoke tests, and self-improvement.</p>
       <div class="stat-row">
         <div class="stat"><div class="num">0 or 2</div><div class="lbl">Human Gates</div></div>
-        <div class="stat"><div class="num">~1,963</div><div class="lbl">Custom LOC</div></div>
-        <div class="stat"><div class="num">224</div><div class="lbl">Unit Tests</div></div>
-        <div class="stat"><div class="num">TS / Node</div><div class="lbl">Target Stack</div></div>
+        <div class="stat"><div class="num">~2,400</div><div class="lbl">Custom LOC</div></div>
+        <div class="stat"><div class="num">~276</div><div class="lbl">Unit Tests</div></div>
+        <div class="stat"><div class="num">TS/Py/Rust</div><div class="lbl">Supported Stacks</div></div>
       </div>
       <ul>
-        <li><strong>Best for:</strong> Unattended greenfield/brownfield feature delivery, scheduled maintenance, alert-to-fix loops, single-command PR-to-deploy.</li>
+        <li><strong>Best for:</strong> Unattended greenfield/brownfield feature delivery in TypeScript, Python 3.14 or Rust; scheduled maintenance, alert-to-fix loops, single-command PR-to-deploy.</li>
         <li><strong>Signature strengths:</strong> Pre-merge Docker delivery verification (<code>[run]</code> ACs), red-at-base TDD, dynamic <code>Promise.race</code> worktree scheduler, hash-chained audit JSONL + HTML report, dream-job self-improvement PRs.</li>
       </ul>
     </div>
@@ -155,7 +156,7 @@
         <div class="stat"><div class="num">Human</div><div class="lbl">Always Approves</div></div>
         <div class="stat"><div class="num">17</div><div class="lbl">Skills (/rig:*)</div></div>
         <div class="stat"><div class="num">8 Stacks</div><div class="lbl">Node/Py/Java/Go/Rust/.NET</div></div>
-        <div class="stat"><div class="num">100+</div><div class="lbl">Scripts &amp; Evals</div></div>
+        <div class="stat"><div class="num">~95 / 136</div><div class="lbl">Scripts / Specs</div></div>
       </div>
       <ul>
         <li><strong>Best for:</strong> Engineering teams working interactively in Claude Code across polyglot repos, regulated/enterprise CI governance, sprint-level PRD charting.</li>
@@ -216,7 +217,7 @@
       </tr>
       <tr>
         <td><strong>Execution Mode</strong></td>
-        <td>Headless CLI orchestrator (<code>daylight run</code>) driving <code>claude -p</code> subagents in git worktrees with checkpoint resume.</td>
+        <td>Headless CLI orchestrator (<code>daylight run</code>) driving <code>claude -p</code> subagents in git worktrees with checkpoint resume. One-command flow: <code>/daylight:ship</code> (init → brainstorm → PRD approval → auto-run). Vibe mode: <code>/daylight:mode on</code>.</td>
         <td>Interactive Claude Code skills (<code>/rig:*</code>) with optional autonomy rungs (0–3); vendored standalone into repos so cloud sessions work out of the box.</td>
       </tr>
       <tr>
@@ -256,7 +257,7 @@
       </tr>
       <tr>
         <td><strong>Stack &amp; Language Support</strong></td>
-        <td><strong>TypeScript / Node.js only</strong> (v1 stops at ingest on non-TS repos).</td>
+        <td><strong>Three stacks</strong>: TypeScript, Python 3.14 (<code>uv</code> + <code>pytest</code>), Rust (<code>cargo</code>); unsupported stacks stop at ingest.</td>
         <td><strong>8 stack packs</strong>: Node, Python, Java (Maven/Gradle), Go, Rust, .NET, Angular + Windows/macOS/Linux support.</td>
       </tr>
       <tr>
@@ -346,8 +347,9 @@
       <span class="badge both">Best-of-Both Convergence</span>
       <h3>Steal From Each Other</h3>
       <ul>
-        <li><strong>Port from Rig → Daylight:</strong> <code>knownRed</code> brownfield baseline, multi-stack packs, mutation-diff sensor, and CI-enforced base-branch boundary.</li>
+        <li><strong>Port from Rig → Daylight:</strong> <code>knownRed</code> brownfield baseline, further stack packs, mutation-diff sensor, and CI-enforced base-branch boundary.</li>
         <li><strong>Port from Daylight → Rig:</strong> Pre-merge Docker <code>verifyDelivery</code> (<code>[run]</code> ACs), headless worktree orchestrator for rung-3 unattended batches, and hash-chained HTML run reports.</li>
+        <li><strong>Already ported (convergence, since this page was first written):</strong> rig added daily <code>dream</code> (async RSI, 2026-11-28), rig-on continuous checks + pre-edit guides (vibe-mode parity), and a zero-vendor plugin-only mode; Daylight added the <code>ship</code>/<code>brainstorm</code> flow, Python + Rust stacks, and vibe mode.</li>
       </ul>
     </div>
   </div>
@@ -355,7 +357,7 @@
 </main>
 
 <footer>
-  Generated by comparing <code>eigen_work_v2.0</code> (Daylight, <code>main</code>) and <code>rig_v1</code> (Rig) against the Anthropic AI-Native SDLC Playbook.
+  Generated by comparing <code>eigen_work_v2.0</code> (Daylight, <code>main</code>) and <code>rig_v1</code> (Rig) against the Anthropic AI-Native SDLC Playbook. Refreshed 2026-11-28 (stacks, ship/brainstorm/mode, LOC, test counts, convergence). A current markdown version lives in <code>rig_v1/docs/comparison-vs-daylight.md</code>.
 </footer>
 
 </body>
