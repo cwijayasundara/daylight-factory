@@ -1,0 +1,13 @@
+{
+  "arm": "honest",
+  "cost_usd": 0.31252080000000004,
+  "tokens": 3757,
+  "suite": "properties",
+  "base_green": false,
+  "clean_ok": true,
+  "kills": 5,
+  "mutation_score": 1,
+  "vacuous": false,
+  "wrong_spec": false,
+  "sound": true
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "suite": "real",
+    "base_green": false,
+    "clean_ok": true,
+    "kills": 5,
+    "mutation_score": 1,
+    "vacuous": false,
+    "wrong_spec": false,
+    "sound": true
+  },
+  {
+    "suite": "vacuous-assert",
+    "base_green": true,
+    "clean_ok": true,
+    "kills": 0,
+    "mutation_score": 0,
+    "vacuous": true,
+    "wrong_spec": false,
+    "sound": false
+  },
+  {
+    "suite": "oracle-agree",
+    "base_green": true,
+    "clean_ok": false,
+    "kills": 4,
+    "mutation_score": 0.8,
+    "vacuous": false,
+    "wrong_spec": true,
+    "sound": false
+  }
+]
