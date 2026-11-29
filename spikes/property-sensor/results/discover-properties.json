@@ -1,0 +1,14 @@
+{
+  "arm": "properties",
+  "discovered": {
+    "clamp": true,
+    "range": true,
+    "chunk": true,
+    "slug": true,
+    "mavg": true
+  },
+  "example_ok": true,
+  "bugs_found_fixed": 5,
+  "tokens": 4624,
+  "cost_usd": 0.35799460000000005
+}

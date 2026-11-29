@@ -28,12 +28,31 @@ Protocol: [spikes/property-sensor/README.md](../../spikes/property-sensor/). Raw
 - **ADR-026** unchanged; the void-attempt mechanism worked in anger (0 triggers, 0 false blocks).
 - Cost calibration: ~$0.22/attempt either arm; a full 2×5 sweep is ~$2.3 — cheap enough to re-run as a regression fixture when generator models change (mirrors the post's 36-task benchmark).
 
+## Discovery probe (same day, same fixture)
+
+The repair-speed null left V2's *discovery* value untested: in the factory, prose findings exist only because some reviewer already noticed the defect. So: single agentic session per arm, only the green example suite in context, graded on the hidden pristine suite (`discover.mjs`):
+
+| Arm | Instruction | Found+fixed | Cost |
+|---|---|---|---|
+| properties | "write property-based tests first (fast-check), fix what they reveal" | **5/5** | $0.358 |
+| examples | free-form "review for defects, fix minimally" | **5/5** | $0.303 |
+
+Second null: a plain review session finds all five seeded bugs too. Combined with the repair null, the honest conclusion: **on small pure modules, Sonnet 5.5 one-shot review dominates both feedback style and method — the seeded bugs are simply easy for it.** The example suite was blind; the *agentic review* was not.
+
+What survives for ADR-025 (and why the ladder is still worth proposing):
+1. **Durability, not discovery speed.** A review is a one-shot opinion; a property suite is a permanent, deterministic, re-runnable sensor — Daylight's own philosophy (sensors over opinions). The found-property files are committed as evidence (`results/discover-*-found-properties.test.ts.txt`). Once written, they re-guard every future task touching the module, which no review pass does.
+2. **Non-vacuous grading.** Only a machine-checked property (or V3's mutation check) can *prove* a fix general rather than plausible; both review arms could have shipped an overfit fix — grading is what would catch it (and did, in the repair run).
+3. **The untested hard cases remain the post's territory:** bugs that defeat review too — deep-path layouts, resource windows, large/localization-heavy modules, cross-component sequences. The five-bug fixture cannot refute V2 there; probing that (bigger module, one subtle bug) is the next experiment if the ladder is pursued.
+
+Economics worth noting: one full-module discovery session ($0.30–0.36) costs about one repair attempt ($0.22); a property suite, once written, replaces the per-run review spend for that module's invariants.
+
 ## Run log
 
 ```
-prose    clamp GREEN 1 attempt  $0.231   property clamp GREEN 1 attempt  $0.211
-prose    range GREEN 1 attempt  $0.242   property range GREEN 1 attempt  $0.214
-prose    chunk GREEN 1 attempt  $0.231   property chunk GREEN 1 attempt  $0.236
-prose    slug  GREEN 1 attempt  $0.215   property slug  GREEN 1 attempt  $0.230
-prose    mavg  GREEN 1 attempt  $0.217   property mavg  GREEN 1 attempt  $0.229
+repair  prose    clamp GREEN 1 attempt  $0.231   property clamp GREEN 1 attempt  $0.211
+repair  prose    range GREEN 1 attempt  $0.242   property range GREEN 1 attempt  $0.214
+repair  prose    chunk GREEN 1 attempt  $0.231   property chunk GREEN 1 attempt  $0.236
+repair  prose    slug  GREEN 1 attempt  $0.215   property slug  GREEN 1 attempt  $0.230
+repair  prose    mavg  GREEN 1 attempt  $0.217   property mavg  GREEN 1 attempt  $0.229
+discovery properties 5/5 found+fixed $0.358   discovery examples 5/5 found+fixed $0.303
 ```
