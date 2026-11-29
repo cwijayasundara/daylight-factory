@@ -38,3 +38,13 @@ test('generatorContext: carries AC text, sensor limits and conventions', () => {
   assert.match(c, /coverage.*80/); assert.match(c, /complexity.*10/); assert.match(c, /use tabs/);
 });
 test('generatorContext: no conventions section when none exist', () => assert.doesNotMatch(generatorContext(T('a'), { spec: '', sensors: {}, conventions: '' }), /Conventions/));
+
+// bh11 corpus (open item a): AC-17 spanned t3 (Dockerfile) and t1 (src/main.ts port default); the evaluator graded t3 against behaviour another task owns
+const P = (id: string, acs: string[], paths: string[], deps: string[] = []) => ({ id, title: id, acs, paths, deps }) as any;
+test('lintPlan: an AC whose text names a file another task owns is an error: one owner or split it', () => {
+  const spec = '- **AC-1** [test] the handler parses the JSON body.\n- **AC-17** [run] the Dockerfile builds and src/main.ts defaults the server to PORT 8081.\n';
+  const errs = lintPlan([P('t1', ['AC-1'], ['src/']), P('t3', ['AC-17'], ['Dockerfile', 'docker-compose.yml'], ['t1'])], { ...opts, spec });
+  assert.ok(errs.some((e) => /AC-17.*src\/main\.src|AC-17.*src\/main\.ts.*t1/.test(e)), errs.join(' | '));
+  const split = '- **AC-1** [test] the handler parses the JSON body.\n- **AC-17** [run] the Dockerfile builds the image.\n- **AC-18** [test] src/main.ts defaults the server to PORT 8081.\n';
+  assert.deepEqual(lintPlan([P('t1', ['AC-1', 'AC-18'], ['src/']), P('t3', ['AC-17'], ['Dockerfile', 'docker-compose.yml'], ['t1'])], { ...opts, spec: split }), []);
+});

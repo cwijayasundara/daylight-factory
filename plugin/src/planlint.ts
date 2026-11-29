@@ -4,6 +4,7 @@ import { acModes, type Task } from './plan.ts';
 
 const META: [RegExp, string][] = [[/\b(?:code|test|line|branch|statement)\s+coverage\b|\bcoverage\b[^.]{0,40}?\d+\s*%|\d+\s*%\s*(?:\w+\s+)?coverage\b/i, 'coverage'], [/\bcomplexity\b/i, 'complexity'], [/(?<!\bde-?)\bduplication\b|\bduplicat(?:ed|e)\s+(?:code|logic)\b/i, 'duplication'], [/\b(dependency layer|layering|import boundar)/i, 'layers'], [/\b(vulnerab|advisor)/i, 'advisories']];
 const overlaps = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+const PATHY = /((?:[\w@.-]+\/)+[\w@.-]+|Dockerfile|Makefile|\.dockerignore|[\w@-]+\.(?:ts|tsx|js|mjs|cjs|py|rs|go|sh|yml|yaml|json|toml))/g;
 
 export function lintPlan(tasks: Task[], o: { protectedGlobs: string[]; spec: string; requiredSensors: string[] }): string[] {
   const errs: string[] = [], ids = new Set(tasks.map((t) => t.id));
@@ -35,5 +36,16 @@ export function lintPlan(tasks: Task[], o: { protectedGlobs: string[]; spec: str
   }
   // [property] ACs are proven by generated-input checks (ADR-025): a green property suite counts as evidence only when the properties sensor actually runs
   for (const m of o.spec.matchAll(/\*\*(AC-\d+)\*\*\s*\[property\]/g)) if (planned.has(m[1]) && !o.requiredSensors.includes('properties')) errs.push(m[1] + ' is [property]: add "properties" to sensors.required so the property suite runs as evidence');
+  // bh11: an AC whose text names a file another task owns gets graded against behaviour this task never planned to write: one owner or split it
+  const lines = new Map([...o.spec.matchAll(/\*\*(AC-\d+)\*\*\s*(.*)/g)].map((m) => [m[1], m[2]]));
+  for (const t of tasks) for (const a of t.acs) {
+    const text = lines.get(a) ?? '';
+    for (const m of text.matchAll(PATHY)) {
+      const p = m[1];
+      if (t.paths.some((q) => overlaps(q, p))) continue;
+      const owners = tasks.filter((x) => x.id !== t.id && x.paths.some((q) => overlaps(q, p)));
+      if (owners.length) errs.push(a + ' (' + t.id + ') names ' + p + ', owned by ' + owners.map((x) => x.id).join('/') + ": give the AC a single owner or split it so no task is graded on another task's file");
+    }
+  }
   return errs;
 }
