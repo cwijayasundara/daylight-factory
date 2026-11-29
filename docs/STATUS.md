@@ -1,13 +1,21 @@
-# Daylight status (handoff) - 2026-11-21
+# Daylight status (handoff) - 2026-11-29
 
 Resume from here after clearing context. Repo: /Users/cwijayasundaragmail.com/Documents/learning_101/eigen_work_v2.0 (work flows via PRs into main from factory/* branches; the old factory/build branch is gone — this line was stale until 2026-11-29). Never push to main directly. Do not touch the user's pre-existing GitHub repo named "daylight".
 
 ## What exists
-- Plugin in plugin/ (TypeScript, node:test, Node 26 type stripping). CLI: node plugin/src/cli.ts <cmd> (daylight run|doctor|config|triage|ingest|gate|inner|sensors|trace|scope|judge|review|pr|deploy|monitor|wiki|audit|report|reflect|dream|replay|definition|benchmark|ledger ...).
-- Docs: README.md (usage), ARCHITECTURE.md (mermaid diagrams), docs/design/* (approved design, 112 ACs), docs/adr/ADR-019 (deviations), docs/adr/ADR-020 (resume + stubbed e2e), docs/analysis/deep-dive-fable-5-2.md (root-cause analysis), docs/demos/README.md (run history), docs/traceability.md (matrix, last regenerated before the latest changes), docs/reuse-ledger.md.
-- Tests: cd plugin && node --test tests/  -> all pass (evidence tests AC-92/93/95 now read docs/demos/{greenfield,brownfield}.json generated from the gh3 and bh8 audits).
+- Plugin in plugin/ (TypeScript, node:test, Node 26 type stripping). CLI: node plugin/src/cli.ts <cmd> (daylight run|init|mode|prd|doctor|config|triage|ingest|design|plan|gate|inner|red|tdd|sensors|propcheck|trace|scope|judge|review|pr|deploy|monitor|wiki|audit|report|reflect|dream|efficiency|replay|definition|benchmark|ledger ...). Slash commands: /daylight:brainstorm|init|run|goal|ship|mode.
+- Docs: docs/factory-architecture.svg (one-page architecture diagram; README.md and ARCHITECTURE.md embed it and were synced to it on 2026-11-29), README.md (usage + "How the factory keeps itself honest"), ARCHITECTURE.md (mermaid diagrams, entry points, Gate 2 rule, full module map, ADR table to 026), docs/design/* (approved design, 112 ACs), docs/adr/ADR-019 (deviations), docs/adr/ADR-020 (resume + stubbed e2e), ADR-022..026 (deterministic Gate 2, preflight/plan lint, verification modes, verification-strength ladder, anti-weakening guard), docs/analysis/deep-dive-fable-5-2.md (root-cause analysis), docs/demos/README.md (run history), docs/traceability.md (matrix, last regenerated before the latest changes), docs/reuse-ledger.md.
+- Tests: cd plugin && node --test tests/  -> all pass (297 at #7, tsc clean) (evidence tests AC-92/93/95 now read docs/demos/{greenfield,brownfield}.json generated from the gh3 and bh8 audits).
 - GitHub (private, user cwijayasundara): daylight-factory (harness; PR #1 = dream-job harness-improvement PR from gf2 data), daylight-greenfield-sample and daylight-brownfield-sample (base branch is trunk, plus a baseline branch at the original commit; run from baseline; failed runs left run branches/PRs).
 - Local sample clones live in ../ (run-greenfield3, run-brownfield8; older ones were removed). Generated code must never be hand-edited: fix the HARNESS, test first.
+
+## Shipped since 2026-11-21 (what docs/factory-architecture.svg shows)
+- Entry points: /daylight:brainstorm (Phase 0, URL/SDK grounding, `prd check`), /daylight:init (ts|python|rust, `--github` repo creation), /daylight:goal (supervised auto-resume, CLI in background), /daylight:ship (init → brainstorm → one PRD approval → goal), /daylight:mode (vibe mode: guides on every prompt, fast sensors on every stop).
+- Before the inner loop: preflight (git, docker, free ports, fast sensors), design lint (catches coverage ACs), plan lint (small tasks; one owner per AC file — bh11 rule).
+- Inner loop: AC modes [test] red-at-base, [run] pre-merge Docker delivery, [property] + anti-weakening guard (ADR-026), [sensor:x]; stale task branches from earlier runs reset; resume seeded with escalation findings.
+- Verification: `daylight propcheck` properties-mutation vacuity check (ADR-025 V3); docs sensor (README, ARCHITECTURE, blank .env_template; `docs.required` default true); review ledger (reviews once per intent); Gate 2 blocks located findings that have a repro OR are important/high/critical, capped fix rounds then stop for a human.
+- Ship: PR with HTML report, squash merge with --delete-branch, deploy.mode service|job, docker-ps port-clash preflight (environment-class failure, escalates at once).
+- Telemetry: cost per phase × role × model, six efficiency anti-patterns, HTML report every run, offline frozen-plan replay with a Pareto summary (Spike F harness; live model sweep still pending); reflect writes efficiency lessons for the dream job.
 
 ## Results so far
 - Greenfield: SUCCESS on the final harness (run gh3): PR #3, Docker on :8080, smoke passed, 0 touchpoints, 840 s, $2.37.
