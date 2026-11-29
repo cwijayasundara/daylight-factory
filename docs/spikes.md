@@ -11,3 +11,11 @@
 | 7 | Plugin namespace and root | Commands are namespaced `<plugin>:<cmd>`; `${CLAUDE_PLUGIN_ROOT}` is set for plugin hooks under `claude -p`; plugin hooks fire headless (no `--bare`). `claude plugin validate <dir>` works and wants a README and author. | throwaway plugin |
 
 Note: a headless run with `--permission-mode bypassPermissions` was refused by the session's safety classifier; headless runs use `--allowedTools` instead.
+
+## Verification spikes (2026-11-29, from docs/analysis/formal-verification-research.md)
+
+| # | Question | Finding | Evidence |
+|---|----------|---------|----------|
+| A | Do shrunk property-based counterexamples in the retry context reduce attempts-to-green vs prose evaluator citations on bugs example tests are blind to? | **Ran 2026-11-29: null delta** — 10/10 green, first attempt in both arms, ~$0.22/attempt, 0 void attempts (Sonnet never touched tests/). Interpretation: localization was free in the fixture (1–6 line functions, finding names the function); the V2 value case shifts to defect *discovery* + non-vacuous grading. Next probes in the results doc. | spikes/property-sensor/ (protocol), spikes/property-sensor/results/, docs/spikes/property-sensor-results.md |
+| B | Does a mutation-validated vacuity check catch a tautological property written by the generator? | not run | — |
+| C | Can ingest drive a differential characterization harness proving behavior preservation for legacy remediation? | not run | — |
