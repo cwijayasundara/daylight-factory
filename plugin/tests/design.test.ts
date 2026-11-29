@@ -114,5 +114,14 @@ test('AC-29 editing an artefact after approval invalidates it and re-opens the g
   assert.equal(st(d).gates.design.status, 'pending');
   assert.notEqual(cli(['inner-start', '--dir', dd], { cwd: d }).code, 0);
 });
+test('design lint rejects [test] or untagged coverage ACs before plan phase', () => {
+  const { d, dd } = mk();
+  writeFileSync(join(dd, 'spec.md'), SPEC + '- **AC-7** [test] test suite achieves 80% coverage.\n');
+  const r = cli(['design', 'lint', '--dir', dd], { cwd: d });
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /AC-7.*coverage.*sensor:coverage/);
+  writeFileSync(join(dd, 'spec.md'), SPEC + '- **AC-7** [sensor:coverage] test suite achieves 80% coverage.\n');
+  assert.equal(cli(['design', 'lint', '--dir', dd], { cwd: d }).code, 0);
+});
 import { chmodSync } from 'node:fs';
 function require_chmod(p: string) { chmodSync(p, 0o755); }

@@ -32,6 +32,7 @@ export function lint(dir: string, prdText?: string): string[] {
       seen.add(id);
       const tag = /^\[([^\]]*)\]/.exec(text)?.[1];
       if (tag !== undefined && !/^(test|run|sensor:[\w-]+)$/.test(tag)) errs.push('spec.md: ' + id + ' has an invalid verification tag [' + tag + '] (use [test], [run] or [sensor:<name>]' + (tag === 'sensor' ? '; a sensor tag needs the sensor name' : '') + ')');
+      if ((tag === undefined || tag === 'test') && /\bcoverage\b/i.test(text)) errs.push('spec.md: ' + id + ' is about coverage which no unit test can prove; tag it [sensor:coverage] or move it to NFRs');
       if (!VERB.test(text)) errs.push('spec.md: ' + id + ' has no verifiable condition (use an observable verb or a threshold)');
     }
   }
