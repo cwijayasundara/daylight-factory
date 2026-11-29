@@ -128,6 +128,12 @@ if (cmd === 'config') {
   else if (rest[0] === '_exec') S.execSlow(cwd, opt('name')!, cfg);
   else if (flag('slow')) { S.startSlow(cwd, opt('name')!); console.log('started ' + opt('name') + ' in the background'); }
   else { const r = S.runFast(cwd, cfg, opt('only')?.split(','), { docs: flag('docs') }); if (!r.ok) fail(S.format(r.results, cfg.sensors.output_line_cap)); console.log('ok'); }
+} else if (cmd === 'propcheck') {
+  const { propcheck } = await import('./propcheck.ts'); const { resolveConfig } = await import('./config.ts');
+  const cfg = resolveConfig(process.cwd(), { config: opt('config'), base: opt('base') });
+  const r = propcheck(process.cwd(), cfg, { src: opt('src'), suite: opt('suite'), min: opt('min') ? Number(opt('min')) : undefined, max: opt('max') ? Number(opt('max')) : undefined });
+  console.log(r.messages.join('\n'));
+  if (!r.ok) process.exit(1);
 } else if (cmd === 'trace') {
   const T = await import('./trace.ts'); const { resolveConfig } = await import('./config.ts'); const { readFileSync, writeFileSync, mkdirSync } = await import('node:fs');
   const cfg = resolveConfig(process.cwd(), { config: opt('config') });

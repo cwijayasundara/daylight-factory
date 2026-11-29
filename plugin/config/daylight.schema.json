@@ -254,6 +254,22 @@
               }
             }
           }
+        },
+        "property_mutation_min": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "property_mutant_cap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "property_src_globs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

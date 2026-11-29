@@ -32,7 +32,8 @@ const verLt = (a: string, b: string) => { const p = (v: string) => v.replace(/^[
 
 export const cmdTimeoutS = () => Number(process.env.DAYLIGHT_CMD_TIMEOUT_S) || 120;
 export function runCmd(name: string, cmd: string, cwd: string): Res {
-  const limit = cmdTimeoutS(), r = spawnSync('bash', ['-c', cmd], { cwd, encoding: 'utf8', timeout: limit * 1000 });
+  const limit = cmdTimeoutS(), { NODE_TEST_CONTEXT: _nested, ...env } = process.env; // strip: a nested node --test would otherwise exit 0 without grading (same trap as trace.runTests)
+  const r = spawnSync('bash', ['-c', cmd], { cwd, env, encoding: 'utf8', timeout: limit * 1000 });
   if (r.error && (r.error as any).code === 'ETIMEDOUT') return { name, ok: false, messages: [name + ' timed out after ' + limit + 's -> a hanging command is a failure: find what blocks (open handles, watch mode, network)'] };
   if (r.status === 0) return { name, ok: true, messages: [] };
   const tail = (r.stdout + r.stderr).trim().split('\n').slice(-6).join(' | ');

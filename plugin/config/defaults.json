@@ -43,6 +43,8 @@
   },
   "sensors": {
     "coverage_min": 80,
+    "property_mutation_min": 0.5,
+    "property_mutant_cap": 10,
     "complexity_max": 10,
     "duplication_max": 0.8,
     "output_line_cap": 20,
