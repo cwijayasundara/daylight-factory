@@ -1,6 +1,6 @@
 # ADR-026: Anti-weakening guard and the patch penalty (the generator must not get weaker evidence to pass)
 
-**Status** proposed (companion to ADR-025; mechanism piloted by the Spike A driver, spikes/property-sensor/run.mjs)
+**Status** accepted 2026-11-29 (operator approval; companion to ADR-025; mechanism piloted by the Spike A driver, spikes/property-sensor/run.mjs)
 
 **Context** The Anthropic post's footnote 6 names the failure mode that appears when the same agent can patch the code *and* influence the evidence: it can make any claim pass by weakening what is claimed — the model "could make any theorem provable by rewriting the program into one that trivially never crashes". Anthropic's countermeasures: penalise patches, give extra credit for characterising which inputs change and how few, and log/audit every patch. In Daylight today the generator edits its own tests; only TDD ordering (red-at-base, ADR-024 update) constrains weakening, and a weakening edit is invisible to the evaluator. With [property] ACs (ADR-025) the attack surface widens: a generator under retry pressure can weaken a generator/property (widen a filter, shrink a domain, delete an idempotence clause) and turn a red property green without fixing the defect. Gate 2 being deterministic (ADR-022) means such a pass would ship.
 
