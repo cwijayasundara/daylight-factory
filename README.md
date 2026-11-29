@@ -70,6 +70,7 @@ The last task in the plan writes them. The `docs` sensor checks them by script o
 | `daylight config --resolved` | Show the merged `daylight.yaml` configuration |
 | `daylight gate present \| decide` | Inspect/approve a human gate (design or PR) |
 | `daylight ledger --check` | Verify the hash-chained audit log |
+| `daylight efficiency <run>` | Cost decomposition per phase × role × model (dominant term, unpriced residual) + deterministic efficiency anti-pattern scan; `--json`, `--strict` |
 
 ## Vibe Mode: the harness on every edit
 Run `/daylight:mode on` (or `daylight mode on`) to keep the factory enforcing even when you vibe-code outside `/daylight:run`:

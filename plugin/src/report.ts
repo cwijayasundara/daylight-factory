@@ -1,6 +1,7 @@
 // Reuses: the audit JSONL only; plain HTML/CSS, no framework, no network (AC-16). Metrics follow the S16/S17 factory metrics.
 import { spawnSync } from 'node:child_process';
 import { load, touchpoints } from './metrics.ts';
+import { costCells, scan } from './efficiency.ts';
 
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) + '%' : 'n/a');
@@ -27,6 +28,14 @@ export function render(file: string, run: string, repo?: string): string {
     ['Cost per PR', cost ? '$' + cost.toFixed(4) : 'n/a (no usage recorded)'], ['Cycle time', secs(span)], ['Human touches per PR', String(tp.count)],
     ['Daylight-trailer share', repo ? trailerShare(repo) : 'n/a'], ['Veto rate', pct(vetoes, judged)], ['Recovery rate', pct(recovered, vetoes)],
   ];
+  // Spike D: every dollar attributed to a phase × role × model cell; unpriced x_usage events are the unexplained residual.
+  const { cells, total, unpriced } = costCells(evs);
+  const dom = cells[0];
+  const costRow = (c: (typeof cells)[number]) => '<tr><td>' + esc(c.phase) + '</td><td>' + esc(c.role) + '</td><td>' + esc(c.model) + '</td><td>' + c.calls + '</td><td>' + c.inTok + '</td><td>' + c.cacheRead + '</td><td>' + c.cacheWrite + '</td><td>' + c.outTok + '</td><td>$' + c.cost.toFixed(4) + '</td><td>' + pct(c.cost, total) + '</td></tr>';
+  const costHtml = '<h2>Cost decomposition</h2><p>Attributed <b>$' + total.toFixed(4) + '</b>' + (dom ? '; dominant: <b>' + esc(dom.phase) + '/' + esc(dom.role) + '/' + esc(dom.model) + '</b> $' + dom.cost.toFixed(4) + ' (' + pct(dom.cost, total) + ')' : '') + '. ' + (unpriced ? '<b>' + unpriced + '</b> x_usage event(s) carry no cost (failed or stubbed call) — treat any spend outside this table as unexplained residual.</p>' : 'nothing unpriced: no unexplained residual.</p>') +
+    '<table><tr><th>Phase</th><th>Role</th><th>Model</th><th>calls</th><th>tokens in</th><th>cache read</th><th>cache write</th><th>tokens out</th><th>cost</th><th>share</th></tr>' + cells.map(costRow).join('\n') + (cells.length ? '<tr><th colspan=7>total</th><th>' + cells.reduce((s, c) => s + c.outTok, 0) + '</th><th>$' + total.toFixed(4) + '</th><th>100%</th></tr>' : '') + '</table>';
+  const findings = scan(evs);
+  const effHtml = '<h2>Efficiency findings</h2>' + (findings.length ? '<ul>' + findings.map((f) => '<li><b>' + esc(f.pattern) + '</b>: ' + esc(f.detail) + '<br><i>fix: ' + esc(f.fix) + '</i></li>').join('') + '</ul>' : '<p>none</p>');
   const rows = phases.map((p) => {
     const pe = evs.filter((e) => (e.phase ?? 'session') === p);
     const byModel = new Map<string, { i: number; o: number; known: boolean }>();
@@ -57,6 +66,7 @@ export function render(file: string, run: string, repo?: string): string {
   }).join('\n');
   return '<!doctype html><html><head><meta charset="utf-8"><title>Daylight run ' + esc(run) + '</title><style>body{font:14px system-ui;margin:2rem;max-width:1100px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;vertical-align:top;text-align:left}th{background:#f4f4f4}pre{background:#f7f7f7;padding:8px;overflow:auto}.in{margin-left:1rem;color:#555}</style></head><body>' +
     '<h1>Daylight run ' + esc(run) + '</h1><h2>Factory metrics</h2><table>' + metrics.map(([k, v]) => '<tr><th>' + k + '</th><td>' + esc(v) + '</td></tr>').join('') + '</table>' +
+    costHtml + effHtml +
     '<h2>Phases</h2><p>Human touchpoints for the run: <b>' + tp.count + '</b> (gate decisions ' + tp.human + ', escalations ' + tp.escalations + ')</p><table><tr><th>Phase</th><th>wall-clock</th><th>Tokens per model</th><th>retries</th><th>Sensors</th><th>Verdicts</th><th>Gate decisions</th><th>Human touchpoints</th></tr>' + rows + '</table>' +
     '<h2>Timeline</h2>' + tl + '<p>Human touchpoints: ' + tp.count + '</p></body></html>';
 }
