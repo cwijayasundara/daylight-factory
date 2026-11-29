@@ -24,10 +24,11 @@ import { classify } from './tiers.ts';
 import { git } from './worktree.ts';
 import { append, auditFile, runId } from './lib/events.ts';
 import { load as loadEvents, touchpoints } from './metrics.ts';
+import { render as renderReport } from './report.ts';
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..'), CLI = join(PLUGIN, 'src/cli.ts');
 const authorTools = 'Read,Write,Edit,Glob,Grep,Bash';
-export interface Result { ok: boolean; stage: string; msg: string }
+export interface Result { ok: boolean; stage: string; msg: string; report?: string }
 
 export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base: string; agents: boolean; resume?: boolean; stopAfter?: string; designFrom?: string; planFrom?: string }): Promise<Result> {
   const f = auditFile(cwd), run = runId(), branch = 'daylight/run-' + run;
@@ -45,7 +46,14 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
   const cmd = (args: string[]) => spawnSync('node', [CLI, ...args], { cwd, encoding: 'utf8' });
   const cmdAsync = (args: string[]) => new Promise<{ status: number; stdout: string; stderr: string }>((res) => { const c = spawn('node', [CLI, ...args], { cwd }); let stdout = '', stderr = ''; c.stdout.on('data', (d) => (stdout += d)); c.stderr.on('data', (d) => (stderr += d)); c.on('close', (code) => res({ status: code ?? 1, stdout, stderr })); });
   const ph = async <T>(name: string, fn: () => Promise<T> | T): Promise<T> => { append(f, { kind: 'phase', name, phase: name, status: 'start' }); const r = await fn(); append(f, { kind: 'phase', name, phase: name, status: 'end' }); return r; };
-  const stop = (stage: string, msg: string): Result => { append(f, { kind: 'x_stop_run', phase: stage, msg }); return { ok: false, stage, msg }; };
+  const writeReport = (): string | undefined => {
+    if (!existsSync(f)) return undefined;
+    const out = join(cwd, '.daylight/reports', run + '.html');
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, renderReport(f, run, cwd));
+    return out;
+  };
+  const stop = (stage: string, msg: string): Result => { append(f, { kind: 'x_stop_run', phase: stage, msg }); return { ok: false, stage, msg, report: writeReport() }; };
   const ask = async (phase: string, model: string, effort: string, prompt: string, tools = authorTools) => {
     const r = await claude(['-p', prompt, '--model', model, '--effort', effort, '--plugin-dir', PLUGIN, '--output-format', 'json', '--allowedTools', tools], cwd, { DAYLIGHT_AUDIT_ROOT: cwd, DAYLIGHT_RUN: run });
     const p = parseResult(r.stdout); append(f, { kind: 'x_usage', phase, model, usage: p.usage, cost_usd: p.cost }); return p.text;
@@ -93,7 +101,7 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
       await ask('design', cfg.models.design, cfg.effort.design,
         'Follow the daylight design skill (' + join(PLUGIN, 'skills/design/SKILL.md') + '). PRD: ' + arg + '. Write intent.md, spec.md and architecture.md in ' + dir + '.' +
         (brown ? ' This is a BROWNFIELD repo: read .daylight/ingest/conventions.md and docs/wiki/overview.md first and keep its conventions.' : '') +
-        ' Spec ACs must be a bullet "- **AC-n** [mode] <observable condition>" each, where mode says how it is proven: [test] = an automated test that asserts the behaviour; [run] = proven by building and starting the container (Docker image, compose, health endpoint, smoke script, the server starting on its port); [sensor:<name>] = proven by a sensor (complexity, lint, typecheck, coverage, the existing tests still passing; <name> must be one of sensors.required). Each AC concerns exactly ONE artefact and ONE mode: split an AC that mixes a Dockerfile clause with server behaviour. Cover behaviour, health endpoint, Docker deployment and smoke script. architecture.md describes modules and their responsibilities and decisions; it is guidance, not a binding list of files. Architecture needs an ADR (Status/Context/Decision/Consequences) and a table with one row "| NFR-n | mechanism |" per PRD NFR (number the PRD NFRs in order). Then run: node ' + CLI + ' design lint --prd ' + arg + ' and fix every error until it prints ok.' + (feedback ? '\nAddress this reviewer feedback: ' + feedback : ''));
+        ' Spec ACs must be a bullet "- **AC-n** [mode] <observable condition>" each, where mode says how it is proven: [test] = an automated test that asserts the behaviour; [run] = proven by building and starting the container (Docker image, compose, health endpoint, smoke script, the server starting on its port); [sensor:<name>] = proven by a sensor (complexity, lint, typecheck, coverage, the existing tests still passing; <name> must be one of sensors.required). Each AC concerns exactly ONE artefact and ONE mode: split an AC that mixes a Dockerfile clause with server behaviour. Cover behaviour, health endpoint (or one-shot run for jobs), Docker deployment and smoke script. architecture.md describes modules and their responsibilities and decisions; it is guidance, not a binding list of files. Architecture needs a System Architecture section (Mermaid diagram), an External Interfaces section when external APIs/schedules exist (with deterministic mock/dry-run smoke behaviour), an ADR (Status/Context/Decision/Consequences), and a table with one row "| NFR-n | mechanism |" per PRD NFR (number the PRD NFRs in order). Then run: node ' + CLI + ' design lint --prd ' + arg + ' and fix every error until it prints ok.' + (feedback ? '\nAddress this reviewer feedback: ' + feedback : ''), authorTools + ',WebFetch,WebSearch');
       const l = cmd(['design', 'lint', '--dir', dir, '--prd', arg]);
       if (l.status !== 0) { feedback = l.stderr; continue; }
       request(cwd, 'design');
@@ -207,7 +215,7 @@ export async function runPipeline(cwd: string, arg: string, cfg: any, o: { base:
   const dep = await ph('deploy', () => cmd(['deploy', '--head', head]));
   append(f, { kind: 'x_deploy_result', phase: 'deploy', ok: dep.status === 0, out: (dep.stdout + dep.stderr).slice(-300) });
   await ph('reflect', () => cmd(['reflect', '--run', run]));
-  return dep.status === 0 ? { ok: true, stage: 'done', msg: 'deployed; ' + dep.stdout.trim() } : stop('deploy', dep.stdout + dep.stderr);
+  return dep.status === 0 ? { ok: true, stage: 'done', msg: 'deployed; ' + dep.stdout.trim(), report: writeReport() } : stop('deploy', dep.stdout + dep.stderr);
 }
 
 /** Per-phase seconds, tokens and the demo evidence summary, computed from the audit log only. */

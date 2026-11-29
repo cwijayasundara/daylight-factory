@@ -43,7 +43,10 @@ The recommended lights-on workflow separates **human alignment** from **autonomo
    ```
    *(Use `/daylight:run prd.md` without `--agents` for 2 human gates: Design + PR.)*
 
-`/daylight:goal` and `/daylight:run` drive **all phases themselves** — triage → design → Gate 1 → plan → TDD inner loop (generator + evaluator) → sensors → judge → PR → Gate 2 → deploy → smoke → wiki — keeping the lights on with a SHA-256 hash-chained audit log, deterministic sensors, and loud escalation (with escalation-seeded `--resume`) if anything truly blocks.
+`/daylight:goal` and `/daylight:run` drive **all phases themselves** — triage → design → Gate 1 → plan → TDD inner loop (generator + evaluator) → sensors → judge → PR → Gate 2 → deploy → smoke → wiki — keeping the lights on with a SHA-256 hash-chained audit log, an auto-generated offline HTML report (`.daylight/reports/<run>.html` with expandable verdict citations and escalations), deterministic sensors, and loud escalation (with escalation-seeded `--resume`) if anything truly blocks.
+
+- **External URLs, SDKs & APIs:** `brainstorm` and `design` can fetch referenced URLs (`WebFetch`/`WebSearch`) to ground external libraries/model IDs and define a deterministic mock/dry-run mode (`MOCK_EXTERNAL_APIS=1`) for offline tests and smoke runs.
+- **Services and scheduled/batch jobs:** Set `deploy.mode: service` (default, `docker compose up -d --build` + health + smoke) or `deploy.mode: job` (`docker compose build` + one-shot `smoke_command`, no daemon/port check) in `daylight.yaml`.
 
 ### What every app Daylight builds ships with
 Besides the code, tests, Dockerfile and smoke script, every run delivers three files at the repository root:

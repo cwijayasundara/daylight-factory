@@ -270,6 +270,12 @@
             "test"
           ]
         },
+        "mode": {
+          "enum": [
+            "service",
+            "job"
+          ]
+        },
         "compose_file": {
           "type": "string"
         },

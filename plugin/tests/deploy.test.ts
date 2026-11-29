@@ -60,3 +60,15 @@ test('AC-73 / AC-74 a failing health check becomes a new task that re-enters tri
   assert.equal(wi.source, 'task'); assert.ok(wi.evidence.some((e: any) => e.ref === 'r1')); assert.equal(wi.status, 'triaged');
   assert.ok(events(a.d).some((e) => e.kind === 'triage'));
 });
+test('deploy.mode=job builds the image and runs smoke without up -d or health_command', () => {
+  const a = dep('  mode: job\n');
+  sh(a.d, 'sed -i.bak "s/test -f ready.flag/false/" daylight.yaml');
+  a.approve();
+  const r = a.deploy();
+  assert.equal(r.code, 0, r.err);
+  const log = readFileSync(a.log, 'utf8');
+  assert.match(log, /compose -f docker-compose\.yml build/);
+  assert.doesNotMatch(log, /up -d/);
+  assert.ok(events(a.d).some((e) => e.kind === 'x_deploy' && e.stage === 'build' && e.ok === true));
+  assert.ok(events(a.d).some((e) => e.kind === 'x_deploy' && e.stage === 'smoke' && e.ok === true));
+});

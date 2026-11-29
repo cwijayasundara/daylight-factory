@@ -55,6 +55,7 @@
     "advisories": []
   },
   "deploy": {
+    "mode": "service",
     "compose_file": "docker-compose.yml",
     "health_timeout_s": 120,
     "smoke_command": "npm run smoke"

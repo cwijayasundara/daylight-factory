@@ -46,6 +46,13 @@ export function render(file: string, run: string, repo?: string): string {
       return '<details><summary>' + esc(e.ts) + ' REPL batch ' + esc(e.id) + ' (' + inner.length + ' inner calls)</summary><pre>' + esc(e.code) + '</pre>' +
         (post ? '<p>stdout: <code>' + esc(post.stdout) + '</code> result: <code>' + esc(post.result) + '</code></p>' : '') + inner.map((i) => '<div class="in">' + esc(i.tool) + ' ' + esc(JSON.stringify(i.summary)) + '</div>').join('') + '</details>';
     }
+    if (e.kind === 'verdict' && (e.findings?.length || e.reason)) {
+      const body = e.findings?.length ? e.findings.map((x: any) => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n') : String(e.reason);
+      return '<details><summary>' + esc(e.ts) + ' <b>verdict</b> ' + esc(e.role ?? '') + ' ' + esc(e.verdict ?? '') + ' ' + esc(e.task ?? '') + '</summary><pre>' + esc(body) + '</pre></details>';
+    }
+    if (e.kind === 'x_escalation') {
+      return '<details><summary>' + esc(e.ts) + ' <b>x_escalation</b> ' + esc(e.task ?? '') + '</summary><pre>' + esc(e.reason ?? JSON.stringify(e)) + '</pre></details>';
+    }
     return '<div>' + esc(e.ts) + ' <b>' + esc(e.kind) + '</b> ' + esc(e.tool ?? e.name ?? e.gate ?? e.task ?? '') + '</div>';
   }).join('\n');
   return '<!doctype html><html><head><meta charset="utf-8"><title>Daylight run ' + esc(run) + '</title><style>body{font:14px system-ui;margin:2rem;max-width:1100px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;vertical-align:top;text-align:left}th{background:#f4f4f4}pre{background:#f7f7f7;padding:8px;overflow:auto}.in{margin-left:1rem;color:#555}</style></head><body>' +

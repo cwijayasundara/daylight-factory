@@ -57,3 +57,15 @@ test('AC-108 report shows cost per PR, cycle time, touches, trailer share, veto 
   for (const s of ['Cost per PR', '$0.0323', 'Cycle time', 'Human touches per PR', 'Daylight-trailer share', '50%', 'Veto rate', 'Recovery rate']) assert.ok(html.includes(s), s);
   assert.match(html, /Recovery rate[^0-9]*100%/);
 });
+test('report expands verdict findings and escalations in details blocks', () => {
+  const d = tmp();
+  const emit = (kind: string, data: object) => cli(['audit', 'emit', '--kind', kind, '--data', JSON.stringify(data)], { cwd: d, env });
+  emit('verdict', { phase: 'inner', role: 'evaluator', verdict: 'fail', task: 't1', findings: ['src/app.py:12 missing retry'] });
+  emit('x_escalation', { phase: 'inner', task: 't1', reason: 'retry cap reached' });
+  const out = join(d, 'r.html');
+  const r = cli(['report', 'r1', '--out', out], { cwd: d, env });
+  assert.equal(r.code, 0, r.err);
+  const html = readFileSync(out, 'utf8');
+  assert.match(html, /<details><summary>[\s\S]*verdict[\s\S]*evaluator fail t1<\/summary><pre>src\/app\.py:12 missing retry<\/pre><\/details>/);
+  assert.match(html, /<details><summary>[\s\S]*x_escalation[\s\S]*t1<\/summary><pre>retry cap reached<\/pre><\/details>/);
+});
