@@ -8,11 +8,11 @@ export function checkPlan(spec: string, tasks: Task[]): string[] {
   return acIds(spec).filter((a) => !covered.has(a)).map((a) => a + ' has no task');
 }
 
-/** How an AC is proven: [test] by an AC-named automated test, [run] by building and starting the service, [sensor:x] by a named sensor. Untagged ACs are [test]. */
-export type AcMode = { mode: 'test' | 'run' | 'sensor'; sensor?: string };
+/** How an AC is proven: [test] by an AC-named automated test, [property] by AC-named property tests (generated inputs), [run] by building and starting the service, [sensor:x] by a named sensor. Untagged ACs are [test]. */
+export type AcMode = { mode: 'test' | 'property' | 'run' | 'sensor'; sensor?: string };
 export function acModes(spec: string): Map<string, AcMode> {
   const out = new Map<string, AcMode>();
-  for (const m of spec.matchAll(/\*\*(AC-\d+)\*\*\s*(?:\[(test|run|sensor)(?::([\w-]+))?\])?/g)) out.set(m[1], m[2] === 'run' ? { mode: 'run' } : m[2] === 'sensor' ? { mode: 'sensor', sensor: m[3] } : { mode: 'test' });
+  for (const m of spec.matchAll(/\*\*(AC-\d+)\*\*\s*(?:\[(test|property|run|sensor)(?::([\w-]+))?\])?/g)) out.set(m[1], m[2] === 'run' ? { mode: 'run' } : m[2] === 'sensor' ? { mode: 'sensor', sensor: m[3] } : m[2] === 'property' ? { mode: 'property' } : { mode: 'test' });
   return out;
 }
 // Untagged specs (older designs) keep the path rule: scripts/ (smoke clients, tooling) and package.json have no test to write first
@@ -23,7 +23,7 @@ export function taskMode(t: Pick<Task, 'acs' | 'paths' | 'tdd'>, modes: Map<stri
   if (t.tdd === false || !t.acs.length) return 'none';
   if (tagged(modes, t)) {
     const ms = t.acs.map((a) => modes.get(a)?.mode ?? 'test');
-    return ms.includes('test') ? 'tdd' : ms.includes('run') ? 'run' : 'none';
+    return ms.includes('test') || ms.includes('property') ? 'tdd' : ms.includes('run') ? 'run' : 'none';
   }
   return t.paths.some((p) => CODE_PATH.test(p)) ? 'tdd' : 'none';
 }

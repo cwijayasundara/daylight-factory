@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { acIds, acModes } from './plan.ts';
 
-export interface Row { ac: string; tests: string[]; result: 'PASS' | 'FAIL' | 'NO TEST' | 'NO EVIDENCE' }
+export interface Row { ac: string; tests: string[]; result: 'PASS' | 'FAIL' | 'NO TEST' | 'NO EVIDENCE'; property?: boolean }
 export const parseTap = (out: string) => [
   ...[...out.matchAll(/^\s*(not ok|ok)\s+\d+\s+-\s+(.*?)(?:\s+#.*)?$/gm)].map((m) => ({ name: m[2], pass: m[1] === 'ok' })),
   ...[...out.matchAll(/^\s*([✔✖])\s+(.*?)\s+\([\d.]+ms\)\s*$/gm)].map((m) => ({ name: m[2], pass: m[1] === '✔' })), // node spec reporter
@@ -18,10 +18,10 @@ export function matrix(spec: string, results: { name: string; pass: boolean }[],
     if (m?.mode === 'sensor') return { ac, tests: ['sensor: ' + (m.sensor ?? '?')], result: m.sensor && ev.sensors?.[m.sensor] ? 'PASS' : 'NO EVIDENCE' } as Row;
     const re = new RegExp('(^|[^a-zA-Z0-9])' + ac.replace('-', '[-_]?') + '([^a-zA-Z0-9]|$)', 'i'); // matches AC-1, ac_1 (Python/Rust fn names)
     const hit = results.filter((r) => re.test(r.name));
-    return { ac, tests: hit.map((h) => h.name), result: !hit.length ? 'NO TEST' : hit.every((h) => h.pass) ? 'PASS' : 'FAIL' };
+    return { ac, tests: hit.map((h) => h.name), result: !hit.length ? 'NO TEST' : hit.every((h) => h.pass) ? 'PASS' : 'FAIL', property: m?.mode === 'property' || undefined };
   });
 }
-export const render = (rows: Row[]) => '| AC | Tests | Result |\n|---|---|---|\n' + rows.map((r) => '| ' + r.ac + ' | ' + (r.tests.join('; ') || '-') + ' | ' + r.result + ' |').join('\n') + '\n';
+export const render = (rows: Row[]) => '| AC | Tests | Result |\n|---|---|---|\n' + rows.map((r) => '| ' + r.ac + ' | ' + (r.tests.join('; ') || '-') + ' | ' + r.result + (r.property ? ' (property)' : '') + ' |').join('\n') + '\n';
 export function runTests(cwd: string, cmd: string) {
   const { NODE_TEST_CONTEXT: _ctx, ...env } = process.env; // a nested node --test would otherwise stop emitting TAP
   const r = spawnSync('bash', ['-c', cmd], { cwd, encoding: 'utf8', env }); return parseTap(r.stdout + r.stderr); }
