@@ -1,0 +1,14 @@
+{
+  "name": "spike-property-sensor",
+  "private": true,
+  "type": "module",
+  "description": "Spike A: does a shrunk property-based counterexample in the retry context reduce attempts-to-green vs an example test? (see README for the protocol)",
+  "scripts": {
+    "test:example": "node --test tests/example.test.ts",
+    "test:properties": "node --test tests/properties.test.ts",
+    "demo": "node demo.mjs"
+  },
+  "dependencies": {
+    "fast-check": "^4.11.0"
+  }
+}

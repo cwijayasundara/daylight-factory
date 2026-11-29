@@ -1,0 +1,74 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fc from 'fast-check';
+import { clampAll, formatRange, parseRange, chunk, slugify, movingAverage } from '../src/bugs.ts';
+
+const num = fc.double({ noNaN: true });
+
+test('clampAll: output within [lo,hi], length preserved, matches reference, idempotent', () => {
+  fc.assert(
+    fc.property(fc.array(num), num, num, (xs, a, b) => {
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      const out = clampAll(xs, lo, hi);
+      assert.equal(out.length, xs.length);
+      out.forEach((y, i) => {
+        assert.ok(y >= lo && y <= hi);
+        assert.ok(y === Math.min(hi, Math.max(lo, xs[i]!)));
+      });
+      assert.deepEqual(clampAll(out, lo, hi), out);
+    }),
+  );
+});
+
+test('parseRange inverts formatRange', () => {
+  const val = fc.oneof(fc.integer(), fc.double({ noNaN: true }));
+  fc.assert(
+    fc.property(val, val, (a, b) => {
+      const [x, y] = parseRange(formatRange(a, b));
+      assert.ok(x === a && y === b, `${a},${b} -> ${x},${y}`);
+    }),
+  );
+});
+
+test('chunk: no element loss, chunk sizes bounded, only last may be short', () => {
+  fc.assert(
+    fc.property(fc.array(fc.integer()), fc.integer({ min: 1, max: 10 }), (xs, n) => {
+      const out = chunk(xs, n);
+      assert.deepEqual(out.flat(), xs);
+      out.forEach((c, i) => {
+        assert.ok(c.length >= 1 && c.length <= n);
+        if (i < out.length - 1) assert.equal(c.length, n);
+      });
+      assert.equal(out.length, Math.ceil(xs.length / n));
+    }),
+  );
+});
+
+test('slugify: output domain, no double dashes, idempotent', () => {
+  fc.assert(
+    fc.property(fc.string(), (s) => {
+      const out = slugify(s);
+      assert.match(out, /^([a-z0-9]+(-[a-z0-9]+)*)?$/);
+      assert.equal(slugify(out), out);
+    }),
+  );
+});
+
+test('movingAverage: matches reference model', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.integer({ min: -1000, max: 1000 })),
+      fc.integer({ min: 1, max: 10 }),
+      (xs, k) => {
+        const out = movingAverage(xs, k);
+        const expected = Math.max(0, xs.length - k + 1);
+        assert.equal(out.length, expected);
+        out.forEach((v, i) => {
+          const w = xs.slice(i, i + k);
+          assert.ok(Math.abs(v - w.reduce((a, b) => a + b, 0) / k) < 1e-9);
+          assert.ok(v >= Math.min(...w) - 1e-9 && v <= Math.max(...w) + 1e-9);
+        });
+      },
+    ),
+  );
+});

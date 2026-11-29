@@ -1,0 +1,12 @@
+{
+  "arm": "prose",
+  "bug": "slug",
+  "attempts": 1,
+  "weakened_attempts": 0,
+  "green": true,
+  "tokens": 1007,
+  "cost_usd": 0.21487660000000003,
+  "log": [
+    "attempt 1: green (graded on hidden property suite + example suite)"
+  ]
+}

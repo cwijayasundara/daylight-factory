@@ -1,0 +1,12 @@
+{
+  "arm": "property",
+  "bug": "clamp",
+  "attempts": 1,
+  "weakened_attempts": 0,
+  "green": true,
+  "tokens": 804,
+  "cost_usd": 0.21145219999999998,
+  "log": [
+    "attempt 1: green (graded on hidden property suite + example suite)"
+  ]
+}
