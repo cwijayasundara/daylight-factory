@@ -1,6 +1,6 @@
 # Daylight status (handoff) - 2026-11-21
 
-Resume from here after clearing context. Repo: /Users/cwijayasundaragmail.com/Documents/learning_101/eigen_work_v2.0 (branch factory/build, pushed to github.com/cwijayasundara/daylight-factory, private; last commit ed207a0). Never push to main. Do not touch the user's pre-existing GitHub repo named "daylight".
+Resume from here after clearing context. Repo: /Users/cwijayasundaragmail.com/Documents/learning_101/eigen_work_v2.0 (work flows via PRs into main from factory/* branches; the old factory/build branch is gone — this line was stale until 2026-11-29). Never push to main directly. Do not touch the user's pre-existing GitHub repo named "daylight".
 
 ## What exists
 - Plugin in plugin/ (TypeScript, node:test, Node 26 type stripping). CLI: node plugin/src/cli.ts <cmd> (daylight run|doctor|config|triage|ingest|gate|inner|sensors|trace|scope|judge|review|pr|deploy|monitor|wiki|audit|report|reflect|dream|replay|definition|benchmark|ledger ...).
