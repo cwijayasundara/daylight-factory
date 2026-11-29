@@ -43,7 +43,7 @@ The recommended lights-on workflow separates **human alignment** from **autonomo
    ```
    *(Use `/daylight:run prd.md` without `--agents` for 2 human gates: Design + PR.)*
 
-`/daylight:goal` and `/daylight:run` drive **all phases themselves** — triage → design → Gate 1 → plan → TDD inner loop (generator + evaluator) → sensors → judge → PR → Gate 2 → deploy → smoke → wiki — keeping the lights on with a SHA-256 hash-chained audit log, an auto-generated offline HTML report (`.daylight/reports/<run>.html` with expandable verdict citations and escalations), deterministic sensors, and loud escalation (with escalation-seeded `--resume`) if anything truly blocks.
+`/daylight:goal` and `/daylight:run` drive **all phases themselves** — preflight → triage → design (+ design lint) → Gate 1 → plan (+ plan lint) → TDD inner loop (generator + evaluator) → sensors → judge → reviews → PR → Gate 2 → deploy → smoke → wiki — keeping the lights on with a SHA-256 hash-chained audit log, an auto-generated offline HTML report (`.daylight/reports/<run>.html` with expandable verdict citations and escalations), deterministic sensors, and loud escalation (with escalation-seeded `--resume`) if anything truly blocks.
 
 - **External URLs, SDKs & APIs:** `brainstorm` and `design` can fetch referenced URLs (`WebFetch`/`WebSearch`) to ground external libraries/model IDs and define a deterministic mock/dry-run mode (`MOCK_EXTERNAL_APIS=1`) for offline tests and smoke runs.
 - **Services and scheduled/batch jobs:** Set `deploy.mode: service` (default, `docker compose up -d --build` + health + smoke) or `deploy.mode: job` (`docker compose build` + one-shot `smoke_command`, no daemon/port check) in `daylight.yaml`.
@@ -56,6 +56,21 @@ Besides the code, tests, Dockerfile and smoke script, every run delivers three f
 - **`.env_template`**: every environment variable the app reads, one `NAME=` per line with **blank** values. Real values go in `.env`, which is never committed.
 
 The last task in the plan writes them. The `docs` sensor checks them by script on that task and again on the finished branch, before the PR. A failure gets a fix round, like any other sensor. To check a repo yourself, run `daylight sensors run --only docs`. To opt out, set `docs: { required: false }` in `daylight.yaml`. The sensor finds variables that the code reads directly (`os.environ`, `os.getenv`, `process.env`, `env::var`, compose `${VAR}`). Indirect reads, such as settings built from field names, are listed by the generator, which is told to include them.
+
+## How the factory keeps itself honest
+The [architecture diagram](docs/factory-architecture.svg) shows the full loop; the mechanisms behind it:
+
+- **Preflight before any model call:** git, Docker, free host ports and the fast sensors are checked first, so a broken environment fails in seconds. A port already held by another project's container is named and escalated at once instead of burning retries.
+- **Design lint and plan lint:** ACs must be unique and verifiable and NFRs mapped before Gate 1; plans are kept to small tasks, and an AC that names a file another task owns is an error (one owner, or split it).
+- **Isolated tasks:** each task runs in its own git worktree; a task branch left unmerged by an earlier run is reset, not reused. Guard hooks block credential paths, protected-path edits and pushes to the default branch.
+- **Four AC modes**, each proven by script, never by model opinion:
+  - `[test]`: red-at-base TDD (the AC-named test fails at the base and passes at head).
+  - `[run]`: pre-merge Docker delivery (up · health · smoke · down).
+  - `[property]`: an AC-named property-based test. From attempt 2 the generator cannot weaken the property suite (anti-weakening guard, ADR-026), and `daylight propcheck` grades the suite for vacuity: it must stay green and kill a minimum share of source mutants, so tautological or `todo`-gated suites fail (ADR-025).
+  - `[sensor:x]`: a named sensor (complexity, duplication, layers, …).
+- **Multi-layer review:** fast sensors, the traceability matrix, a narrow Opus evaluator with cited verdicts, an Opus run judge, then `/code-review` and `/security-review`, run once per intent and tracked in a review ledger.
+- **Deterministic Gate 2:** a located review finding blocks when it has a repro **or** is rated important, high or critical; blocking findings go to capped fix rounds, and past the cap the run stops for a human instead of merging. Approved PRs are squash-merged with `--delete-branch`.
+- **Telemetry:** a hash-chained audit log, an HTML report per run, cost decomposed per phase × role × model, a scan for six efficiency anti-patterns, and offline replay of frozen plans with a Pareto summary across configs. `reflect` turns findings (including efficiency) into lessons, and the dream job proposes PRs to the factory itself.
 
 ## Command Reference
 | Command | Purpose |
@@ -70,6 +85,8 @@ The last task in the plan writes them. The `docs` sensor checks them by script o
 | `daylight config --resolved` | Show the merged `daylight.yaml` configuration |
 | `daylight gate present \| decide` | Inspect/approve a human gate (design or PR) |
 | `daylight ledger --check` | Verify the hash-chained audit log |
+| `daylight propcheck [--src <glob>] [--suite <path>] [--min 0.5]` | Properties-mutation vacuity check: the property suite must be green and kill at least `--min` of the source mutants; exit 1 on fail |
+| `daylight replay --cases <dir> --configs a.yaml,b.yaml [--n 3]` | Re-run frozen fixture plans under each config; per-case cost/sensors/verdict table plus a Pareto summary (pass rate, cost, cost per pass) |
 | `daylight efficiency <run>` | Cost decomposition per phase × role × model (dominant term, unpriced residual) + deterministic efficiency anti-pattern scan; `--json`, `--strict` |
 
 ## Vibe Mode: the harness on every edit
