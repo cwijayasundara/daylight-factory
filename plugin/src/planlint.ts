@@ -33,5 +33,7 @@ export function lintPlan(tasks: Task[], o: { protectedGlobs: string[]; spec: str
     if (!planned.has(m[1])) continue;
     for (const [re, sensor] of META) if (re.test(m[2]) && !o.requiredSensors.includes(sensor)) errs.push(m[1] + ' is about ' + sensor + ' which no test can show: add "' + sensor + '" to sensors.required so a sensor verifies it');
   }
+  // [property] ACs are proven by generated-input checks (ADR-025): a green property suite counts as evidence only when the properties sensor actually runs
+  for (const m of o.spec.matchAll(/\*\*(AC-\d+)\*\*\s*\[property\]/g)) if (planned.has(m[1]) && !o.requiredSensors.includes('properties')) errs.push(m[1] + ' is [property]: add "properties" to sensors.required so the property suite runs as evidence');
   return errs;
 }

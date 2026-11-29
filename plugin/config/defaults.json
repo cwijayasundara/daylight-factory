@@ -105,6 +105,9 @@
       "**/tsconfig*.json",
       "**/vitest.config.*",
       "**/jest.config.*"
+    ],
+    "property_globs": [
+      "tests/properties/**"
     ]
   }
 }

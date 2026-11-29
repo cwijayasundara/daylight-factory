@@ -18,11 +18,16 @@ export function decide(p: any, cwd: string): string | null {
   return hit ? 'Daylight guard: access to credential paths is denied (pattern ' + hit + ').' : null;
 }
 const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
-/** AC-47: the generator may not change its own judges. Bash writes are matched on the command text (best effort). */
+/** ADR-026: files matching these globs are property evidence — the generator may create them (attempt 1) but never weaken them after. */
+export function propertyWeakened(changed: string[], globs: string[]): string | null {
+  return changed.find((f) => globs.some((g) => globRe(g).test(f))) ?? null;
+}
+/** AC-47: the generator may not change its own judges. Bash writes are matched on the command text (best effort). From attempt 2 (DAYLIGHT_ATTEMPT, set by the loop) property evidence is protected too (ADR-026). */
 export function protectedHit(p: any, cwd: string): string | null {
   if (!/(^|:)generator$/.test(String(p.agent_type ?? '')) && process.env.DAYLIGHT_ROLE !== 'generator') return null;
   const cfg = resolveConfig(cwd, { base: process.env.DAYLIGHT_BASE });
-  const pats: string[] = cfg.guard.protected_paths;
+  const attempt = Number(process.env.DAYLIGHT_ATTEMPT ?? '1');
+  const pats: string[] = [...cfg.guard.protected_paths, ...(attempt >= 2 ? cfg.guard.property_globs ?? [] : [])];
   const i = p.tool_input ?? {};
   if (EDIT_TOOLS.includes(p.tool_name)) {
     const rel = String(i.file_path ?? i.notebook_path ?? '').replace(cwd + '/', '');
@@ -69,7 +74,7 @@ if (process.argv[1]?.endsWith('guard.ts')) {
     const prot = protectedHit(p, cwd);
     if (prot) {
       append(auditFile(cwd), { kind: 'x_denial', phase: 'guard', tool: p.tool_name, reason: 'protected_path', summary: prot });
-      console.error('Daylight guard: the generator cannot modify rubrics, sensor config or spec (' + prot + ').');
+      console.error('Daylight guard: the generator cannot modify rubrics, sensor config, spec or protected property evidence (' + prot + ').');
       process.exit(2);
     }
     const why = decide(p, cwd);
