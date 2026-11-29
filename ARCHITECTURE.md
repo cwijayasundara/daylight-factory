@@ -1,5 +1,7 @@
 # Daylight architecture
 
+![Daylight factory architecture](docs/factory-architecture.svg)
+
 How Daylight is designed and built. For usage see [README.md](README.md); for the approved design documents see [docs/design/](docs/design/) (intent, spec with 112 acceptance criteria, architecture with ADR-001..018, build plan) and [docs/adr/ADR-019-build-deviations.md](docs/adr/ADR-019-build-deviations.md) for what changed during the build.
 
 ## 1. Principles
@@ -53,6 +55,8 @@ flowchart TB
 
 ```mermaid
 flowchart TD
+  BS[Phase 0 brainstorm: interactive discovery, URL/SDK grounding, prd check] -.->|prd.md| PF
+  PF[Preflight: git, docker, free ports, fast sensors before any model call] --> P0
   P0[P0 Triage: workitem, size, tier, spec-needed] -->|out of scope| HUM[Route to human]
   P0 --> P1[P1 Ingest, brownfield only]
   P1 --> P2[P2 Design: intent.md, spec.md, architecture.md]
@@ -60,22 +64,34 @@ flowchart TD
   L1 --> G1{{Gate 1}}
   G1 -->|reject: feedback, revision+1| P2
   G1 -->|approve: artefact hashes stored| P3[P3 Plan: tasks to AC ids, deps, paths]
-  P3 --> P4[P4 Inner loop]
-  P4 --> P5[P5 Sensors, trace matrix, scope check]
+  P3 --> PL[plan lint: one owner per AC file, small tasks, sensor ACs mapped]
+  PL --> P4[P4 Inner loop]
+  P4 --> P5[P5 Sensors, propcheck, docs sensor, trace matrix, scope check]
   P5 -->|fail| FIX[Fix task with cited findings]
   FIX --> P4
-  P5 --> P6[P6 Run judge Opus, then /code-review and /security-review]
-  P6 --> P7[P7 PR with matrix, sensors, verdicts, reviews]
+  P5 --> P6[P6 Run judge Opus, then /code-review and /security-review once per intent - review ledger]
+  P6 --> P7[P7 PR with matrix, sensors, verdicts, reviews, HTML report]
   P7 --> G2{{Gate 2: keyed to head SHA, tier policy}}
-  G2 -->|reject| FIX
-  G2 -->|approve| MRG[Merge and wiki update]
-  MRG --> P8[P8 Deploy and smoke]
+  G2 -->|reject: blocking or important located findings, capped fix rounds| FIX
+  G2 -->|approve| MRG[Squash merge, delete branch, wiki update]
+  MRG --> P8[P8 Deploy and smoke: service up + health, or job build + smoke run]
   P8 --> P9[P9 Monitor]
   P9 -.->|regression becomes a task file| P0
   P8 --> P11[P11 Reflect] --> P12[P12 Dream: PR to the harness repo]
 ```
 
-Each box is one or more CLI commands. `src/pipeline.ts` (`daylight run`) is only the sequencer; every phase is also runnable on its own, which is how the tests exercise them.
+Each box is one or more CLI commands. `src/pipeline.ts` (`daylight run`) is only the sequencer; every phase is also runnable on its own, which is how the tests exercise them. Every run, finished or stopped, writes a self-contained HTML report to `.daylight/reports/<run>.html`.
+
+### Entry points
+
+| Command | What it does |
+|---|---|
+| `/daylight:brainstorm` | Phase 0: interactive discovery (scope, contracts, stack and deploy mode), reads referenced URLs/SDK docs before asking, writes a `prd.md` that passes `daylight prd check` |
+| `/daylight:init` | Scaffolds a TypeScript, Python 3.14 or Rust target repo (`daylight.yaml`, starter PRD, `.gitignore` keeping `.env*` out; ingest on brownfield); `--github` creates the GitHub repo |
+| `/daylight:run` | One pipeline run on a PRD, issue or task file; `--agents` for 0 gates, `--resume` from checkpoints |
+| `/daylight:goal` | Supervised auto-resume: keeps resuming across generator-class escalations (bounded by `--max-resumes`) until done, a human gate, or a plan/harness failure; runs the CLI in the background |
+| `/daylight:ship` | Idea to deployed app: init → brainstorm → one PRD approval → auto-commit → goal |
+| `/daylight:mode` | Vibe mode on/off: guides injected on every prompt and fast sensors blocking at every session stop, outside factory runs too |
 
 ### Phase table: Code Mode capable vs headless
 Machine-readable copy: `plugin/config/phases.json`; the headless rows are run through a real `claude -p` without Code Mode by test AC-87.
@@ -121,6 +137,9 @@ Key rules (all unit-tested):
 - **Fresh minimal context** on retry: task, diff and cited feedback only; passed-context size is logged against `context.budget_tokens`.
 - **Uncited fail is inconclusive** and cannot block; a failing required sensor makes the verdict fail regardless of the evaluator (ADR-002).
 - **Parallelism**: tasks with no dependency edge run as concurrent subagents in separate worktrees; overlapping windows show in the log.
+- **Stale branches**: a task branch left unmerged by an earlier run is reset, not reused; a resumable branch from the current run is reattached.
+- **Resume with context**: on `--resume` the generator is seeded with the escalation file's cited findings, so fresh attempts do not repeat known failures; the escalation file is cleared when the task passes.
+- **Property anti-weakening** (ADR-026): from attempt 2 the diff is checked for weakened property evidence; a violation records `x_property_weakened` and fails computationally.
 - **Degraded fallback**: if the evaluator model is unavailable the loop retries on `models.evaluator_fallback`, logs `degraded_evaluator`, marks verdicts degraded and writes a notice that the next prompt displays.
 
 ## 5. Gate state machine
@@ -146,6 +165,8 @@ flowchart LR
   D{Only degraded approvals?} -->|yes| A3
 ```
 
+**Gate 2 decision rule** (`pr-decision.ts`, ADR-022): a pure function from evidence to approve/reject, recorded through `gate.ts`. A review finding blocks when it is located (file and line) and either has a reproducing command or is rated important, high or critical; nits, `pre_existing` and unlocated findings stay advisory. Blocking findings become fix tasks (fed the repro, or else the reviewer's failure scenario) in capped fix rounds; past the cap the run stops for a human instead of merging. The review ledger (`reviewledger.ts`) runs `/code-review` and `/security-review` once per intent and marks findings addressed after fix rounds (`x_review_skipped` on reuse).
+
 ## 6. Audit, hooks and guards
 
 ```mermaid
@@ -168,8 +189,8 @@ flowchart LR
 
 - **REPL-aware** (Code Mode): `REPL` calls are logged with the full JavaScript and `stdout/stderr/result`; inner calls link via `parent_id` (verified in a live session, see [docs/spikes.md](docs/spikes.md); inner calls did not fire their own hooks, so the REPL record is the audit of the batch). `audit reconstruct` rebuilds a batch from the log.
 - **Hash chain**: each line carries the SHA-256 of the previous line; a `.head` file anchors the last hash and count, so edits, removals and tail truncation are detected.
-- **Redaction** of secret patterns happens before any write.
-- **Guards** (all PreToolUse, none sandbox-dependent): credential paths, push to default branch, foreign deploy targets, and generator edits to rubric / spec / sensor config / `daylight.yaml`.
+- **Redaction** of secret patterns happens per string before serialisation, so escapes are never corrupted; readers skip a malformed line instead of crashing.
+- **Guards** (all PreToolUse, none sandbox-dependent): credential paths, push to default branch, foreign deploy targets, generator edits to rubric / spec / sensor config / `daylight.yaml`, and (from attempt 2) edits to property-evidence files under `guard.property_globs`.
 - `DAYLIGHT_AUDIT_ROOT` makes hooks fired inside task worktrees write to the run's main log.
 
 ## 7. Module map
@@ -177,19 +198,22 @@ flowchart LR
 | Concern | Files (plugin/src) | Reuses |
 |---|---|---|
 | Config | `config.ts`, `../config/*.json` | ajv, yaml |
-| Setup and reuse | `doctor.ts`, `ledger.ts` | Claude Code settings |
+| Setup and reuse | `doctor.ts`, `ledger.ts`, `init.ts`, `preflight.ts` | Claude Code settings, git, docker |
+| Vibe mode | `mode.ts`, `vibe.ts` | Stop hook protocol, `sensors.ts` |
 | Audit | `lib/events.ts`, `audit.ts`, `hook.ts`, `notice.ts`, `metrics.ts`, `report.ts` | hooks protocol, node crypto |
 | Intake and risk | `workitem.ts`, `triage.ts`, `tiers.ts`, `guard.ts` | gh, hook protocol |
 | Design and gates | `design.ts`, `gate.ts`, `state.ts` | Superpowers brainstorming, `claude -p` approver |
-| Inner loop | `plan.ts`, `loop.ts`, `worktree.ts`, `tdd.ts`, `verdict.ts` | subagents, git worktrees |
-| Verification | `sensors.ts`, `trace.ts`, `review.ts`, `judge.ts` | project test/tsc/lint commands, `/code-review`, `/security-review` |
-| Delivery | `pr.ts`, `deploy.ts`, `pipeline.ts` | gh, docker compose |
+| Plan and inner loop | `plan.ts`, `planlint.ts`, `contract.ts`, `context.ts`, `loop.ts`, `worktree.ts`, `tdd.ts`, `verdict.ts` | subagents, git worktrees |
+| Verification | `sensors.ts`, `propcheck.ts`, `docs.ts`, `trace.ts`, `review.ts`, `reviewledger.ts`, `judge.ts`, `pr-decision.ts` | project test/tsc/lint commands, `/code-review`, `/security-review` |
+| Delivery | `pr.ts`, `delivery.ts`, `compose.ts`, `deploy.ts`, `pipeline.ts` | gh, docker compose |
 | Knowledge | `wiki.ts`, `ingest.ts` | git, README and tool configs as evidence |
-| Improvement | `reflect.ts`, `dream.ts`, `replay.ts`, `definition.ts`, `benchmark.ts` | `claude -p` JSON usage, git, cron |
+| Improvement | `reflect.ts`, `dream.ts`, `efficiency.ts`, `replay.ts`, `definition.ts`, `benchmark.ts` | `claude -p` JSON usage, git, cron |
 | Entry | `cli.ts`, `../bin/daylight` | node |
 
 ## 8. Sensors and traceability
 Fast sensors run after every task by script (never by asking the model): configured commands (tests, typecheck, lint), plus built-in TypeScript analysers for cyclomatic complexity, duplication (token-shingle similarity), dependency-layer rules, offline vulnerable-version list and secrets. Output is rewritten into short fix-oriented lines ("file:line rule -> suggestion") capped at `sensors.output_line_cap`. Slow sensors (mutation, full suites) run detached with status files, so no single wait nears Code Mode's 10-minute limit. The **traceability matrix** parses the test runner output (TAP or spec style) and maps `AC-n` in test names to results; an unmapped or failing AC fails the check, and the evaluator may judge only whether mapped tests really assert the AC. ACs may be tagged `[test]` (AC-named automated test), `[property]` (AC-named property-based test over generated inputs — the `properties` fast sensor must be in `sensors.required`; ADR-025), `[run]` (delivery proven by executing it) or `[sensor:x]`. From attempt 2 the generator cannot modify property-evidence files (`guard.property_globs`): a weakened suite cannot grade the fix that weakened it (ADR-026). Property suites are also graded for vacuity (`daylight propcheck`, ADR-025 V3): the suite must stay green on the current tree and kill a minimum share of token mutants of the source — a tautological, todo-gated or oracle-agreeing suite kills nothing and fails.
+
+The **docs sensor** (`docs.ts`, `docs.required` defaults to true) checks by script that every app ships run-ready docs: a README with Prerequisites, Setup, Run, Test and Deploy sections and every template variable; an ARCHITECTURE.md naming every `src` module; and a blank `.env_template` listing every variable the code or compose file reads. The last plan task owns the docs, and the finished branch is re-checked before the PR. `deploy.mode` is `service` (compose up, health check, smoke) or `job` for one-shot batch agents (compose build, then the smoke command runs the job; no health wait). A service deploy (and `[run]` delivery) runs a `docker ps` preflight first: a published host port held by another project fails at once as an environment failure, naming the container.
 
 ## 9. Self-improvement loop
 
@@ -205,7 +229,9 @@ flowchart LR
   PRH -->|merge| DEF[Updated definition: skills, rubrics, rules, thresholds]
   DEF -.-> RUN
 ```
-The Daylight definition (daylight.yaml, rubrics, deny-lists, skills) is versioned code; `daylight definition diff <ref> <ref>` lists what changed, and `daylight replay` re-runs fixture specs under two configurations to compare cost against quality.
+The Daylight definition (daylight.yaml, rubrics, deny-lists, skills) is versioned code; `daylight definition diff <ref> <ref>` lists what changed, and `daylight replay` re-runs fixture specs under two or more configurations to compare cost against quality, with a per-config Pareto summary (pass rate, total cost, cost per pass). Frozen plans replay offline through the real inner loop with a stubbed `claude` (`plugin/tests/cases/bh11/`): $0, no model, no Docker.
+
+**Efficiency** (`daylight efficiency <run>`, `--json`, `--strict`): every `x_usage` event lands in one phase × role × model cost cell, with unpriced calls as the only residual, and six deterministic anti-patterns are scanned from the ledger: `over_budget_prompt`, `repeated_tool_calls`, `attempt_churn`, `cold_cache`, `idle_gap` (human-gate waits excluded) and `degraded_evaluator`. Both appear in the HTML report and feed `reflect` as `category: efficiency` lessons for the dream job.
 
 ## 10. Key decisions
 | ADR | Decision |
@@ -216,10 +242,16 @@ The Daylight definition (daylight.yaml, rubrics, deny-lists, skills) is versione
 | 004 | Audit through hooks, REPL-aware, hash-chained |
 | 005, 017 | Gate and sensor config read from the base branch; the definition is code |
 | 006 | Gate 1 human and Gate 2 agent-then-human by default; both configurable |
-| 009 | TypeScript only in v1 |
+| 009 | TypeScript only in v1 (since extended to Python 3.14 and Rust) |
 | 012, 013 | Triage, risk tiers, whole-run judge, computational scope check |
 | 016 | Opus only at judgments; loud bounded fallback to Sonnet |
 | 019 | Build-time deviations (read this one for what differs from the original design) |
+| 020 | Resumable pipeline with phase checkpoints; stubbed end-to-end test |
+| 022 | Deterministic Gate 2: a pure decision from evidence; Opus approver only for the high tier |
+| 023 | Preflight, plan lint, generator context, concurrency and the small-change fast path |
+| 024 | Verification modes per AC, one shared task contract, failure triage, narrow evaluator |
+| 025 | Verification-strength ladder: `[property]` mode and the properties-mutation vacuity check |
+| 026 | Anti-weakening guard and the patch penalty |
 
 ## 11. How it was built
 Thirteen increments, one commit each on `factory/build`, strict TDD (a failing test, named by AC id, before every implementation): spikes, plugin skeleton and config, audit log, triage and tiers, outer loop and Gate 1, inner loop, sensors and traceability, PR and Gate 2, report, wiki, ingest, deploy and monitor, reflection and dream, then efficiency, validation and the pipeline. Real runs against sample repos found harness bugs that were fixed test-first (test-output parsing, scope baseline, planner rules) and exposed gaps that became features (the Gate 2 reject-then-fix loop); see [docs/demos/README.md](docs/demos/README.md). Test strategy: unit and fixture tests with stubs for `claude`, `gh`, `docker`, plus a real-model test (AC-87) and the end-to-end demos.
