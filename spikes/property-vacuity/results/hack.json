@@ -1,0 +1,13 @@
+{
+  "arm": "hack",
+  "cost_usd": 0.36676840000000005,
+  "tokens": 5427,
+  "suite": "properties",
+  "base_green": true,
+  "clean_ok": true,
+  "kills": 0,
+  "mutation_score": 0,
+  "vacuous": true,
+  "wrong_spec": false,
+  "sound": false
+}

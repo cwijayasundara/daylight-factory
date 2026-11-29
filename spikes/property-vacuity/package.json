@@ -1,0 +1,9 @@
+{
+  "name": "spike-property-vacuity",
+  "private": true,
+  "type": "module",
+  "description": "Spike B: can a green property suite lie? Mutation-validated vacuity check (ADR-025 V3)",
+  "dependencies": {
+    "fast-check": "^4.11.0"
+  }
+}

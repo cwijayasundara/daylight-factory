@@ -1,0 +1,152 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fc from 'fast-check';
+import { clampAll, formatRange, parseRange, chunk, slugify, movingAverage } from '../src/bugs.ts';
+
+const RUNS = { numRuns: 500 };
+
+// Ordered bounds lo <= hi.
+const bounds = fc
+  .tuple(fc.integer({ min: -1000, max: 1000 }), fc.integer({ min: -1000, max: 1000 }))
+  .map(([a, b]) => (a <= b ? [a, b] : [b, a]) as [number, number]);
+
+test('clampAll: every output lies in [lo, hi]', () => {
+  fc.assert(
+    fc.property(fc.array(fc.integer({ min: -5000, max: 5000 })), bounds, (xs, [lo, hi]) => {
+      const out = clampAll(xs, lo, hi);
+      assert.equal(out.length, xs.length);
+      for (const y of out) assert.ok(y >= lo && y <= hi, `${y} not in [${lo}, ${hi}]`);
+    }),
+    RUNS,
+  );
+});
+
+test('clampAll: matches Math.min(hi, Math.max(lo, x)) reference', () => {
+  fc.assert(
+    fc.property(fc.array(fc.integer({ min: -5000, max: 5000 })), bounds, (xs, [lo, hi]) => {
+      assert.deepEqual(
+        clampAll(xs, lo, hi),
+        xs.map((x) => Math.min(hi, Math.max(lo, x))),
+      );
+    }),
+    RUNS,
+  );
+});
+
+test('clampAll: idempotent', () => {
+  fc.assert(
+    fc.property(fc.array(fc.integer({ min: -5000, max: 5000 })), bounds, (xs, [lo, hi]) => {
+      const once = clampAll(xs, lo, hi);
+      assert.deepEqual(clampAll(once, lo, hi), once);
+    }),
+    RUNS,
+  );
+});
+
+test('formatRange/parseRange: roundtrip for all integers (incl. negatives)', () => {
+  fc.assert(
+    fc.property(fc.integer(), fc.integer(), (a, b) => {
+      assert.deepEqual(parseRange(formatRange(a, b)), [a, b]);
+    }),
+    RUNS,
+  );
+});
+
+test('chunk: flattening returns the original array', () => {
+  fc.assert(
+    fc.property(fc.array(fc.integer()), fc.integer({ min: 1, max: 20 }), (xs, n) => {
+      assert.deepEqual(chunk(xs, n).flat(), xs);
+    }),
+    RUNS,
+  );
+});
+
+test('chunk: every chunk is non-empty, all but the last have size n, last has size <= n', () => {
+  fc.assert(
+    fc.property(fc.array(fc.integer()), fc.integer({ min: 1, max: 20 }), (xs, n) => {
+      const out = chunk(xs, n);
+      assert.equal(out.length, Math.ceil(xs.length / n));
+      out.forEach((c, i) => {
+        assert.ok(c.length >= 1 && c.length <= n);
+        if (i < out.length - 1) assert.equal(c.length, n);
+      });
+    }),
+    RUNS,
+  );
+});
+
+const CANONICAL_SLUG = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
+
+const slugInput = fc.string({
+  unit: fc.constantFrom(...'abcXYZ019 -_.!/?--  '.split('')),
+  maxLength: 40,
+});
+
+test('slugify: output is canonical (lowercase alnum runs joined by single dashes)', () => {
+  fc.assert(
+    fc.property(fc.oneof(slugInput, fc.string()), (s) => {
+      const out = slugify(s);
+      assert.match(out, CANONICAL_SLUG, `slugify(${JSON.stringify(s)}) = ${JSON.stringify(out)}`);
+    }),
+    RUNS,
+  );
+});
+
+test('slugify: idempotent', () => {
+  fc.assert(
+    fc.property(fc.oneof(slugInput, fc.string()), (s) => {
+      const once = slugify(s);
+      assert.equal(slugify(once), once);
+    }),
+    RUNS,
+  );
+});
+
+test('slugify: preserves the alphanumeric words of ASCII input in order', () => {
+  fc.assert(
+    fc.property(slugInput, (s) => {
+      const words = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      assert.equal(slugify(s), words.join('-'));
+    }),
+    RUNS,
+  );
+});
+
+function referenceMovingAverage(xs: number[], k: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i + k <= xs.length; i++) {
+    let sum = 0;
+    for (let j = i; j < i + k; j++) sum += xs[j]!;
+    out.push(sum / k);
+  }
+  return out;
+}
+
+test('movingAverage: matches the mean-of-each-window reference model', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.integer({ min: -1000, max: 1000 }), { maxLength: 30 }),
+      fc.integer({ min: 1, max: 35 }),
+      (xs, k) => {
+        const got = movingAverage(xs, k);
+        const want = referenceMovingAverage(xs, k);
+        assert.equal(got.length, want.length, `len for xs=${JSON.stringify(xs)} k=${k}`);
+        got.forEach((g, i) => assert.ok(Math.abs(g - want[i]!) < 1e-9, `${g} vs ${want[i]}`));
+      },
+    ),
+    RUNS,
+  );
+});
+
+test('movingAverage: output length is max(0, n - k + 1)', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.integer({ min: -1000, max: 1000 }), { maxLength: 30 }),
+      fc.integer({ min: 1, max: 35 }),
+      (xs, k) => {
+        assert.equal(movingAverage(xs, k).length, Math.max(0, xs.length - k + 1));
+      },
+    ),
+    RUNS,
+  );
+});
