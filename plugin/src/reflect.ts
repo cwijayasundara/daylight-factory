@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load } from './metrics.ts';
 import { auditFile } from './lib/events.ts';
+import { scan } from './efficiency.ts';
 
 export interface Lesson { category: string; summary: string; events: string[] }
 export function reflect(cwd: string, run: string) {
@@ -17,6 +18,7 @@ export function reflect(cwd: string, run: string) {
     if (e.kind === 'gate' && e.source === 'human' && (e.decision === 'reject' || e.decision === 'edit')) add('human_correction', e.gate + ' ' + e.decision + ': ' + (e.feedback ?? ''), e);
     if (e.kind === 'x_escalation' || e.kind === 'x_veto') add('improvement_signal', e.kind === 'x_veto' ? 'judge veto for ' + e.task : 'escalation (' + e.reason + ') for ' + (e.task ?? e.gate), e);
   }
+  for (const f of scan(evs)) L.push({ category: 'efficiency', summary: f.pattern + ': ' + f.detail + ' -> ' + f.fix, events: [] });
   mkdirSync(join(cwd, '.daylight/lessons'), { recursive: true });
   writeFileSync(join(cwd, '.daylight/lessons', run + '.json'), JSON.stringify({ run, lessons: L }, null, 2));
   return L;

@@ -166,6 +166,19 @@ if (cmd === 'config') {
 } else if (cmd === 'touchpoints') {
   const { touchpoints } = await import('./metrics.ts'); const { auditFile } = await import('./lib/events.ts');
   console.log(JSON.stringify(touchpoints(auditFile(process.cwd()))));
+} else if (cmd === 'efficiency') {
+  const E = await import('./efficiency.ts'); const { readEvents, auditFile, runId } = await import('./lib/events.ts');
+  const run = rest[0] && !rest[0].startsWith('--') ? rest[0] : runId();
+  const evs = readEvents(auditFile(process.cwd(), run));
+  const { cells, total, unpriced } = E.costCells(evs), findings = E.scan(evs), dom = E.dominant({ cells, total, unpriced });
+  if (flag('json')) console.log(JSON.stringify({ run, total_cost: total, unpriced, cells, findings }, null, 2));
+  else {
+    console.log('cost decomposition (' + run + '): attributed $' + total.toFixed(4) + (dom ? '; dominant: ' + dom.phase + '/' + dom.role + '/' + dom.model + ' $' + dom.cost.toFixed(4) + ' (' + E.share(dom, total) + ')' : '') + (unpriced ? '; unpriced calls: ' + unpriced : '; nothing unpriced'));
+    for (const c of cells) console.log('  ' + c.phase.padEnd(9) + (c.role ?? '').padEnd(10) + (c.model ?? '').padEnd(24) + 'calls ' + c.calls + '  in ' + c.inTok + ' (cache r ' + c.cacheRead + ' / w ' + c.cacheWrite + ')  out ' + c.outTok + '  $' + c.cost.toFixed(4) + '  ' + E.share(c, total));
+    console.log(findings.length ? 'efficiency findings:' : 'efficiency findings: none');
+    for (const f of findings) console.log('  ' + f.pattern + ': ' + f.detail + '\n    fix: ' + f.fix);
+  }
+  if (flag('strict') && findings.length) process.exit(1);
 } else if (cmd === 'report') {
   const { render } = await import('./report.ts'); const { auditFile } = await import('./lib/events.ts'); const { writeFileSync } = await import('node:fs');
   const out = opt('out') ?? join(process.cwd(), '.daylight/report-' + rest[0] + '.html');
