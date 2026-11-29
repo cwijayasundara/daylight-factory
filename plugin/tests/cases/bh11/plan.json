@@ -1,0 +1,8 @@
+{
+  "tasks": [
+    { "id": "t1", "title": "HTTP server with JSON body parsing", "acs": ["AC-1", "AC-13"], "paths": ["src/", "package.json"], "deps": [], "size": "medium" },
+    { "id": "t2", "title": "HTTP handler routes", "acs": ["AC-7"], "paths": ["src/http-handler.ts"], "deps": ["t1"], "size": "small" },
+    { "id": "t3", "title": "Container packaging", "acs": ["AC-18"], "paths": ["Dockerfile", "docker-compose.yml", ".dockerignore"], "deps": ["t1"], "size": "small" },
+    { "id": "t4", "title": "Delivery: build, serve, smoke", "acs": ["AC-17", "AC-19", "AC-20"], "paths": ["scripts/smoke.ts"], "deps": ["t2", "t3"], "size": "medium" }
+  ]
+}

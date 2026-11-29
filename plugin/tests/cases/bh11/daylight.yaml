@@ -1,0 +1,8 @@
+gates:
+  design: { approver: agent }
+  pr: { approver: agent }
+# offline replay: no local delivery (docker compose is not exercised here; the acceptance protocol covers it live)
+deploy: { target: test }
+sensors:
+  commands:
+    tests: "node --test tests/"
